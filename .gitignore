@@ -12,6 +12,9 @@ wheels/
 # Runtime logs
 logs/
 .openclaw_deploy_sha
+magento_agent/reports/
+# Local FIFO drop copies may contain business data; keep inbox README only
+# (CSVs live under /Users/evon/Robo_eStore/magento/fifo_inbox outside repo)
 
 # Secrets and credentials
 .env
@@ -41,6 +44,7 @@ Markem-Imaje Price List*.xlsx
 
 # Local price lists / spreadsheets
 *.xlsm
+Agent2/*.xlsx
 
 # Nested git metadata (Windows-Copilot-API tracked as plain files)
 Windows-Copilot-API/.git/
