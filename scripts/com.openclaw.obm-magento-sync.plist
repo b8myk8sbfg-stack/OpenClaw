@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.openclaw.obm-magento-sync</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/evon/OpenClaw/scripts/obm_magento_sync.sh</string>
+    </array>
+    <!-- Nightly 02:30 Asia/Singapore (machine local time on Evon's Mac) -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>2</integer>
+        <key>Minute</key>
+        <integer>30</integer>
+    </dict>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>HOME</key>
+        <string>/Users/evon</string>
+        <key>OPENCLAW_BASE_DIR</key>
+        <string>/Users/evon/OpenClaw</string>
+        <key>OBM_FIFO_INBOX</key>
+        <string>/Users/evon/Robo_eStore/magento/fifo_inbox</string>
+        <key>PATH</key>
+        <string>/Users/evon/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>TZ</key>
+        <string>Asia/Singapore</string>
+    </dict>
+    <key>WorkingDirectory</key>
+    <string>/Users/evon/OpenClaw</string>
+    <key>StandardOutPath</key>
+    <string>/Users/evon/OpenClaw/logs/obm_magento_sync_launchd_stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/evon/OpenClaw/logs/obm_magento_sync_launchd_stderr.log</string>
+</dict>
+</plist>
