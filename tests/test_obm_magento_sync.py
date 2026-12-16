@@ -94,6 +94,24 @@ class ObmSyncPlanTests(unittest.TestCase):
         self.assertEqual(update_by["COSTED"].fields["cost"], "10")
         self.assertNotIn("KEEP", update_by)
 
+    def test_orphan_allowlist_skips_disable(self):
+        from magento_agent.obm_fifo_csv import FifoCostRow
+
+        obm = {"KEEP": ObmProduct("KEEP", "Keep", Decimal("1"), "STORE")}
+        fifo: dict = {}
+        magento = {
+            "KEEP": MagentoSnapshot("KEEP", "Keep", Decimal("1"), None, 1),
+            "ORPHAN": MagentoSnapshot("ORPHAN", "Gone", Decimal("0"), None, 1),
+            "PROTECTED": MagentoSnapshot("PROTECTED", "Keep Me", Decimal("0"), None, 1),
+        }
+        plan = build_sync_plan(
+            obm, fifo, magento, orphan_allowlist={"PROTECTED"}
+        )
+        self.assertEqual({a.sku for a in plan.disables}, {"ORPHAN"})
+
+        plan_off = build_sync_plan(obm, fifo, magento, disable_orphans=False)
+        self.assertEqual(plan_off.disables, [])
+
 
 if __name__ == "__main__":
     unittest.main()

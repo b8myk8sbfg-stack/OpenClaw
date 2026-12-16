@@ -39,7 +39,24 @@ from magento_agent.obm_products import (
 )
 
 DEFAULT_FIFO_INBOX = Path("/Users/evon/Robo_eStore/magento/fifo_inbox")
+DEFAULT_ORPHAN_ALLOWLIST = Path("/Users/evon/Robo_eStore/magento/obm_orphan_allowlist.txt")
 DEFAULT_REPORT_DIR = Path(__file__).with_name("reports") / "obm_sync"
+
+
+def load_orphan_allowlist(path: Path | str | None) -> set[str]:
+    """SKUs that must never be disabled as OBM orphans (one SKU per line; # comments OK)."""
+    if not path:
+        return set()
+    p = Path(path)
+    if not p.is_file():
+        return set()
+    skus: set[str] = set()
+    for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        text = line.strip()
+        if not text or text.startswith("#"):
+            continue
+        skus.add(text)
+    return skus
 
 
 def money(value: Decimal) -> Decimal:
@@ -165,15 +182,22 @@ def build_sync_plan(
     obm: dict[str, ObmProduct],
     fifo: dict[str, FifoCostRow],
     magento: dict[str, MagentoSnapshot],
+    *,
+    orphan_allowlist: set[str] | None = None,
+    disable_orphans: bool = True,
 ) -> SyncPlan:
     creates: list[SyncAction] = []
     updates: list[SyncAction] = []
     disables: list[SyncAction] = []
     unchanged = 0
     magento_skus = set(magento)
+    allow = orphan_allowlist or set()
 
     for sku in sorted(magento_skus - set(obm)):
         snap = magento[sku]
+        if not disable_orphans or sku in allow:
+            unchanged += 1  # keep Magento-only catalog (allowlisted / orphans off)
+            continue
         if snap.status == 2:
             unchanged += 1  # already disabled orphan
             continue
@@ -487,6 +511,16 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Force Magento SKU list via REST (skip local MySQL snapshot)",
     )
+    p.add_argument(
+        "--orphan-allowlist",
+        default=str(DEFAULT_ORPHAN_ALLOWLIST),
+        help="Text file of Magento SKUs that must never be disabled as OBM orphans",
+    )
+    p.add_argument(
+        "--no-disable-orphans",
+        action="store_true",
+        help="Never disable Magento SKUs missing from OBM (overrides allowlist need)",
+    )
     return p
 
 
@@ -550,7 +584,25 @@ def main(argv: list[str] | None = None) -> int:
             flush=True,
         )
 
-    plan = build_sync_plan(obm, fifo, magento)
+    allowlist = load_orphan_allowlist(args.orphan_allowlist)
+    disable_orphans = not args.no_disable_orphans
+    # Env override: OBM_SYNC_DISABLE_ORPHANS=0|false turns off orphan disable
+    env_flag = (os.getenv("OBM_SYNC_DISABLE_ORPHANS") or "1").strip().lower()
+    if env_flag in {"0", "false", "no", "off"}:
+        disable_orphans = False
+    print(
+        f"Orphan policy: disable_orphans={disable_orphans} allowlist={len(allowlist)} "
+        f"({args.orphan_allowlist})",
+        flush=True,
+    )
+
+    plan = build_sync_plan(
+        obm,
+        fifo,
+        magento,
+        orphan_allowlist=allowlist,
+        disable_orphans=disable_orphans,
+    )
     plan.fifo_path = str(fifo_path)
     if args.max_creates and len(plan.creates) > args.max_creates:
         print(
