@@ -1,0 +1,119 @@
+<?php
+declare(strict_types=1);
+
+namespace Robomatics\SupplierBridge\Helper;
+
+use Magento\Framework\App\Helper\AbstractHelper;
+use Magento\Store\Model\ScopeInterface;
+
+class Data extends AbstractHelper
+{
+    private const XML_ENABLED = 'robomatics_supplier_bridge/general/enabled';
+    private const XML_API_URL = 'robomatics_supplier_bridge/general/api_url';
+    private const XML_API_SECRET = 'robomatics_supplier_bridge/general/api_secret';
+    private const XML_PHONE = 'robomatics_supplier_bridge/general/phone';
+    private const XML_BRANDS = 'robomatics_supplier_bridge/general/brands';
+    private const XML_TIMEOUT = 'robomatics_supplier_bridge/general/timeout_seconds';
+    private const XML_EMPTY_SEARCH = 'robomatics_supplier_bridge/general/show_on_empty_search';
+    private const XML_ZERO_PDP = 'robomatics_supplier_bridge/general/show_on_zero_price_pdp';
+    private const XML_WA_TPL = 'robomatics_supplier_bridge/general/whatsapp_template';
+
+    public function isEnabled(?int $storeId = null): bool
+    {
+        return $this->scopeConfig->isSetFlag(self::XML_ENABLED, ScopeInterface::SCOPE_STORE, $storeId);
+    }
+
+    public function showOnEmptySearch(?int $storeId = null): bool
+    {
+        return $this->isEnabled($storeId)
+            && $this->scopeConfig->isSetFlag(self::XML_EMPTY_SEARCH, ScopeInterface::SCOPE_STORE, $storeId);
+    }
+
+    public function showOnZeroPricePdp(?int $storeId = null): bool
+    {
+        return $this->isEnabled($storeId)
+            && $this->scopeConfig->isSetFlag(self::XML_ZERO_PDP, ScopeInterface::SCOPE_STORE, $storeId);
+    }
+
+    public function getApiUrl(?int $storeId = null): string
+    {
+        return rtrim(
+            trim((string)$this->scopeConfig->getValue(self::XML_API_URL, ScopeInterface::SCOPE_STORE, $storeId)),
+            '/'
+        );
+    }
+
+    public function getApiSecret(?int $storeId = null): string
+    {
+        return trim(
+            (string)$this->scopeConfig->getValue(self::XML_API_SECRET, ScopeInterface::SCOPE_STORE, $storeId)
+        );
+    }
+
+    public function getTimeoutSeconds(?int $storeId = null): int
+    {
+        $value = (int)$this->scopeConfig->getValue(self::XML_TIMEOUT, ScopeInterface::SCOPE_STORE, $storeId);
+        return $value > 0 ? $value : 45;
+    }
+
+    /**
+     * @return string[]
+     */
+    public function getBrands(?int $storeId = null): array
+    {
+        $raw = (string)$this->scopeConfig->getValue(self::XML_BRANDS, ScopeInterface::SCOPE_STORE, $storeId);
+        $parts = preg_split('/\s*,\s*/', strtoupper($raw)) ?: [];
+        $out = [];
+        foreach ($parts as $brand) {
+            $brand = trim($brand);
+            if ($brand !== '') {
+                $out[] = $brand === 'BÜRKERT' ? 'BURKERT' : $brand;
+            }
+        }
+        return $out ?: ['SMC', 'PARKER', 'LEGRIS', 'BURKERT'];
+    }
+
+    public function getPhone(?int $storeId = null): string
+    {
+        return trim((string)$this->scopeConfig->getValue(self::XML_PHONE, ScopeInterface::SCOPE_STORE, $storeId));
+    }
+
+    public function getWhatsAppNumber(?int $storeId = null): string
+    {
+        return preg_replace('/\D+/', '', $this->getPhone($storeId)) ?? '';
+    }
+
+    public function getWhatsAppTemplate(?int $storeId = null): string
+    {
+        $tpl = (string)$this->scopeConfig->getValue(self::XML_WA_TPL, ScopeInterface::SCOPE_STORE, $storeId);
+        return $tpl !== ''
+            ? $tpl
+            : 'Hi Robomatics, please quote %1 %2 (indicative RM %3, LT %4).';
+    }
+
+    public function buildWhatsAppUrl(
+        string $brand,
+        string $part,
+        string $price,
+        string $leadTime,
+        ?int $storeId = null
+    ): string {
+        $number = $this->getWhatsAppNumber($storeId);
+        if ($number === '') {
+            return '';
+        }
+        $message = __(
+            $this->getWhatsAppTemplate($storeId),
+            $brand,
+            $part,
+            $price !== '' ? $price : 'TBC',
+            $leadTime !== '' ? $leadTime : 'TBC'
+        )->render();
+        return 'https://wa.me/' . $number . '?text=' . rawurlencode($message);
+    }
+
+    public function isZeroPrice(float $amount): bool
+    {
+        return abs($amount) < 0.00001;
+    }
+}

@@ -1,0 +1,46 @@
+<?php
+/** @var \Robomatics\SupplierBridge\Block\ProductFallback $block */
+if (!$block->isVisible()) {
+    return;
+}
+$query = $block->getSearchQuery();
+$brands = $block->getBrands();
+$defaultBrand = $block->getDefaultBrand();
+?>
+<div class="robomatics-supplier-bridge robomatics-supplier-bridge--pdp"
+     data-mage-init='{"Robomatics_SupplierBridge/js/supplier-bridge": {
+         "lookupUrl": "<?= $block->escapeUrl($block->getLookupUrl()) ?>",
+         "formKey": "<?= $block->escapeHtmlAttr($block->getFormKey()) ?>",
+         "initialQuery": "<?= $block->escapeHtmlAttr($query) ?>",
+         "initialBrand": "<?= $block->escapeHtmlAttr($defaultBrand) ?>",
+         "whatsappNumber": "<?= $block->escapeHtmlAttr($block->getWhatsAppNumber()) ?>"
+     }}'>
+    <div class="robomatics-supplier-bridge__intro">
+        <strong><?= $block->escapeHtml(__('Price on request')) ?></strong>
+        <p><?= $block->escapeHtml(__('Check supplier lists for an indicative price and lead time, then continue on WhatsApp. Not available for Add to Cart from supplier stock.')) ?></p>
+    </div>
+    <div class="robomatics-supplier-bridge__chips" role="group" aria-label="<?= $block->escapeHtmlAttr(__('Brand')) ?>">
+        <?php foreach ($brands as $brand): ?>
+            <button type="button"
+                    class="robomatics-supplier-bridge__chip<?= $defaultBrand === $brand ? ' is-active' : '' ?>"
+                    data-brand="<?= $block->escapeHtmlAttr($brand) ?>">
+                <?= $block->escapeHtml($brand) ?>
+            </button>
+        <?php endforeach; ?>
+    </div>
+    <div class="robomatics-supplier-bridge__form">
+        <label class="robomatics-supplier-bridge__label" for="robomatics-supplier-query-pdp">
+            <?= $block->escapeHtml(__('Part number')) ?>
+        </label>
+        <input id="robomatics-supplier-query-pdp"
+               class="robomatics-supplier-bridge__input"
+               type="text"
+               value="<?= $block->escapeHtmlAttr($query) ?>"
+               autocomplete="off"/>
+        <button type="button" class="action primary robomatics-supplier-bridge__check" data-action="check">
+            <?= $block->escapeHtml(__('Check suppliers')) ?>
+        </button>
+    </div>
+    <div class="robomatics-supplier-bridge__status" data-role="status" hidden></div>
+    <div class="robomatics-supplier-bridge__card" data-role="card" hidden></div>
+</div>
