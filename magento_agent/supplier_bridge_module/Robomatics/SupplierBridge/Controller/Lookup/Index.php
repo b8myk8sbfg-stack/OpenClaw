@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Robomatics\SupplierBridge\Controller\Lookup;
 
+use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\Request\InvalidRequestException;
@@ -11,6 +12,7 @@ use Magento\Framework\Controller\Result\Json;
 use Magento\Framework\Controller\Result\JsonFactory;
 use Magento\Framework\Data\Form\FormKey\Validator as FormKeyValidator;
 use Robomatics\SupplierBridge\Helper\Data as BridgeHelper;
+use Robomatics\SupplierBridge\Model\IndicativePriceResolver;
 use Robomatics\SupplierBridge\Model\OpenClawClient;
 
 class Index implements HttpPostActionInterface, CsrfAwareActionInterface
@@ -20,7 +22,9 @@ class Index implements HttpPostActionInterface, CsrfAwareActionInterface
         private readonly JsonFactory $jsonFactory,
         private readonly FormKeyValidator $formKeyValidator,
         private readonly BridgeHelper $helper,
-        private readonly OpenClawClient $client
+        private readonly OpenClawClient $client,
+        private readonly CustomerSession $customerSession,
+        private readonly IndicativePriceResolver $priceResolver
     ) {
     }
 
@@ -73,30 +77,51 @@ class Index implements HttpPostActionInterface, CsrfAwareActionInterface
 
         $payload = $this->client->lookup($query, $brand !== '' ? $brand : null, $qty);
 
-        // Magento is the only markup layer for this bridge: sell = cost_rm / markup_divisor.
+        // Magento is the only markup layer: viewer-aware indicative price.
         $costRaw = $payload['cost_rm'] ?? ($payload['price_rm'] ?? null);
         $cost = is_numeric($costRaw) ? (float)$costRaw : 0.0;
-        $sell = $cost > 0 ? $this->helper->sellPriceFromCost($cost) : null;
-        if ($sell !== null) {
-            $payload['cost_rm'] = number_format($cost, 2, '.', '');
-            $payload['price_rm'] = $sell;
-            $payload['markup_divisor'] = $this->helper->getMarkupDivisor();
-            $payload['markup_applied'] = true;
-            $notes = isset($payload['notes']) ? (string)$payload['notes'] : '';
-            $payload['notes'] = trim(
-                ($notes !== '' ? $notes . ' ' : '')
-                . sprintf(
-                    'Magento indicative sell = cost %.2f / %.2f.',
-                    $cost,
-                    $this->helper->getMarkupDivisor()
-                )
-            );
+        $customer = null;
+        if ($this->customerSession->isLoggedIn()) {
+            try {
+                $customer = $this->customerSession->getCustomerData();
+            } catch (\Throwable $e) {
+                $customer = null;
+            }
+        }
+
+        $priced = $this->priceResolver->resolve($cost, $customer);
+        if ($priced['price_rm'] !== null) {
+            $payload['cost_rm'] = $priced['cost_rm'];
+            $payload['price_rm'] = $priced['price_rm'];
+            $payload['markup_divisor'] = $priced['markup_divisor'];
+            $payload['pricing_mode'] = $priced['pricing_mode'];
+            $payload['customer_group'] = $priced['customer_group'];
+            $payload['markup_applied'] = $priced['pricing_mode'] !== 'staff_cost';
+            // Guests / non-staff: do not echo dealer cost in the card notes.
+            if ($priced['pricing_mode'] === 'staff_cost') {
+                $notes = isset($payload['notes']) ? (string)$payload['notes'] : '';
+                $payload['notes'] = trim(
+                    ($notes !== '' ? $notes . ' ' : '') . $priced['note']
+                );
+            } elseif ($priced['pricing_mode'] === 'customer_group') {
+                $notes = isset($payload['notes']) ? (string)$payload['notes'] : '';
+                $payload['notes'] = trim(
+                    ($notes !== '' ? $notes . ' ' : '')
+                    . sprintf('Indicative for your account group (%s).', (string)$priced['customer_group'])
+                );
+            } else {
+                // guest_markup — keep supplier notes, omit cost formula from UI
+                if (!isset($payload['notes']) || trim((string)$payload['notes']) === '') {
+                    $payload['notes'] = 'Indicative storefront price (catalog markup).';
+                }
+            }
         }
 
         $price = isset($payload['price_rm']) ? (string)$payload['price_rm'] : '';
         $lt = isset($payload['lead_time']) ? (string)$payload['lead_time'] : '';
         $part = isset($payload['part']) ? (string)$payload['part'] : $query;
         $respBrand = isset($payload['brand']) ? (string)$payload['brand'] : ($brand ?: 'UNKNOWN');
+        // WhatsApp prefill uses the same price_rm shown to this viewer.
         $payload['whatsapp_url'] = $this->helper->buildWhatsAppUrl($respBrand, $part, $price, $lt);
 
         return $result->setData($payload);

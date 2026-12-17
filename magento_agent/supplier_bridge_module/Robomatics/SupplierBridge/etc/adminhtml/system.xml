@@ -41,7 +41,12 @@
                                 <field id="markup_divisor" translate="label comment" type="text" sortOrder="55"
                        showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>Markup Divisor</label>
-                    <comment>Sell = supplier cost / divisor. Default 0.6 matches MAGENTO_MARKUP_DIVISOR / OBM catalog.</comment>
+                    <comment>Guest / General sell = supplier cost / divisor. Default 0.6 matches MAGENTO_MARKUP_DIVISOR / OBM catalog.</comment>
+                </field>
+                <field id="staff_cost_allowlist" translate="label comment" type="text" sortOrder="57"
+                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Staff Cost Allowlist</label>
+                    <comment>Comma-separated storefront identities that see supplier cost (not markup). Matches Magento login email, email local-part, or firstname (case-insensitive). Example: admin,stephen,annie. Optional env override: ROBOMATICS_SUPPLIER_BRIDGE_STAFF_ALLOWLIST.</comment>
                 </field>
                 <field id="timeout_seconds" translate="label" type="text" sortOrder="60"
                        showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">

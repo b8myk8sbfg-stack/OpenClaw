@@ -17,9 +17,26 @@ Set `robomatics_supplier_bridge/general/api_secret` to match OpenClaw env `OPENC
 - No Add to cart from supplier results
 - No Magento SKU create for supplier-only parts
 
+## Indicative pricing (viewer-aware)
 
-## Markup
+OpenClaw returns raw `cost_rm`. Magento chooses `price_rm` for the storefront session; WhatsApp prefills that same `price_rm`.
 
-OpenClaw returns raw `cost_rm`. Magento applies `robomatics_supplier_bridge/general/markup_divisor` (default 0.6):
+| Viewer | Price |
+|--------|--------|
+| Guest (not logged in) | `cost_rm / markup_divisor` (default **0.6**) — e.g. AS4000-04-H `57.69` → **96.15** |
+| Staff allowlist | raw `cost_rm` — e.g. **57.69** |
+| Other logged-in customers | Same customer-group divisors as OBM Magento sync (END USER 0.7, Retailer 0.75, Wholesale 0.8, RoboCEO 1.0). General / unknown → guest markup. No active Magento catalog price rules on this store (verified Dec 2026). |
 
-`price_rm = cost_rm / 0.6`  (e.g. AS4000-04: 37.89 → 63.15)
+### Staff allowlist
+
+Config: `robomatics_supplier_bridge/general/staff_cost_allowlist` (default `admin,stephen,annie`).
+
+Optional env override (no code change): `ROBOMATICS_SUPPLIER_BRIDGE_STAFF_ALLOWLIST`.
+
+Magento storefront login is **email**. Tokens match (case-insensitive):
+
+- full email (`stephen@robomatics.sg`)
+- email local-part (`stephen`, `annie`)
+- firstname (`Stephen` → `stephen`, `Annie` → `annie`)
+
+Add `annie` (already default) or future staff in Admin → Robomatics → Supplier Bridge without deploying code.

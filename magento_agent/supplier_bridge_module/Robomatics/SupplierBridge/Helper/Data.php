@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Robomatics\SupplierBridge\Helper;
 
+use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\App\Helper\AbstractHelper;
 use Magento\Store\Model\ScopeInterface;
 
@@ -18,6 +19,8 @@ class Data extends AbstractHelper
     private const XML_ZERO_PDP = 'robomatics_supplier_bridge/general/show_on_zero_price_pdp';
     private const XML_WA_TPL = 'robomatics_supplier_bridge/general/whatsapp_template';
     private const XML_MARKUP = 'robomatics_supplier_bridge/general/markup_divisor';
+    private const XML_STAFF_ALLOWLIST = 'robomatics_supplier_bridge/general/staff_cost_allowlist';
+    private const ENV_STAFF_ALLOWLIST = 'ROBOMATICS_SUPPLIER_BRIDGE_STAFF_ALLOWLIST';
 
     public function isEnabled(?int $storeId = null): bool
     {
@@ -125,7 +128,63 @@ class Data extends AbstractHelper
     }
 
     /**
-     * Apply Magento catalog markup to raw supplier cost.
+     * Staff who see supplier cost (not guest markup) on the Check suppliers card.
+     * Prefer Magento Admin config; optional env ROBOMATICS_SUPPLIER_BRIDGE_STAFF_ALLOWLIST overrides.
+     *
+     * @return string[] lower-cased tokens
+     */
+    public function getStaffCostAllowlist(?int $storeId = null): array
+    {
+        $raw = getenv(self::ENV_STAFF_ALLOWLIST);
+        if ($raw === false || trim((string)$raw) === '') {
+            $env = $_ENV[self::ENV_STAFF_ALLOWLIST] ?? $_SERVER[self::ENV_STAFF_ALLOWLIST] ?? null;
+            $raw = is_string($env) ? $env : null;
+        }
+        if ($raw === null || trim((string)$raw) === '') {
+            $raw = (string)$this->scopeConfig->getValue(
+                self::XML_STAFF_ALLOWLIST,
+                ScopeInterface::SCOPE_STORE,
+                $storeId
+            );
+        }
+        $parts = preg_split('/\s*,\s*/', strtolower(trim((string)$raw))) ?: [];
+        $out = [];
+        foreach ($parts as $token) {
+            $token = trim($token);
+            if ($token !== '') {
+                $out[] = $token;
+            }
+        }
+        return $out ?: ['admin', 'stephen', 'annie'];
+    }
+
+    /**
+     * Magento storefront login is email. Match allowlist against email, local-part, or firstname.
+     */
+    public function customerMatchesStaffAllowlist(CustomerInterface $customer, ?int $storeId = null): bool
+    {
+        $allow = $this->getStaffCostAllowlist($storeId);
+        if ($allow === []) {
+            return false;
+        }
+        $email = strtolower(trim((string)$customer->getEmail()));
+        $local = $email;
+        $at = strpos($email, '@');
+        if ($at !== false) {
+            $local = substr($email, 0, $at);
+        }
+        $firstname = strtolower(trim((string)$customer->getFirstname()));
+        $candidates = array_filter([$email, $local, $firstname], static fn(string $v): bool => $v !== '');
+        foreach ($candidates as $candidate) {
+            if (in_array($candidate, $allow, true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Apply Magento catalog markup to raw supplier cost (guest / General fallback).
      */
     public function sellPriceFromCost(float $cost, ?int $storeId = null): ?string
     {
