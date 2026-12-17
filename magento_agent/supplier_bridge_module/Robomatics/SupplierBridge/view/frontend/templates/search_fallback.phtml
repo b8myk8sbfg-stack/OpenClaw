@@ -5,6 +5,7 @@ if (!$block->isVisible()) {
 }
 $query = $block->getSearchQuery();
 $brands = $block->getBrands();
+$related = $block->hasRelatedCatalogHits();
 ?>
 <div class="robomatics-supplier-bridge"
      data-mage-init='{"Robomatics_SupplierBridge/js/supplier-bridge": {
@@ -14,8 +15,13 @@ $brands = $block->getBrands();
          "whatsappNumber": "<?= $block->escapeHtmlAttr($block->getWhatsAppNumber()) ?>"
      }}'>
     <div class="robomatics-supplier-bridge__intro">
-        <strong><?= $block->escapeHtml(__('No catalog matches')) ?></strong>
-        <p><?= $block->escapeHtml(__('Optionally check supplier price lists (SMC / Parker / Burkert). This does not add stock to the cart — you get an indicative quote and can continue on WhatsApp.')) ?></p>
+        <?php if ($related): ?>
+            <strong><?= $block->escapeHtml(__('No exact catalog match for %1', $query)) ?></strong>
+            <p><?= $block->escapeHtml(__('Related products may be listed above. You can still check suppliers for this exact part (SMC / Parker / Burkert). Indicative quote only — not Add to Cart from supplier stock.')) ?></p>
+        <?php else: ?>
+            <strong><?= $block->escapeHtml(__('No catalog matches')) ?></strong>
+            <p><?= $block->escapeHtml(__('Optionally check supplier price lists (SMC / Parker / Burkert). This does not add stock to the cart — you get an indicative quote and can continue on WhatsApp.')) ?></p>
+        <?php endif; ?>
     </div>
     <div class="robomatics-supplier-bridge__chips" role="group" aria-label="<?= $block->escapeHtmlAttr(__('Brand')) ?>">
         <?php foreach ($brands as $brand): ?>

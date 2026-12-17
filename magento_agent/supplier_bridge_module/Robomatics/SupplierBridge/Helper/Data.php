@@ -137,6 +137,34 @@ class Data extends AbstractHelper
         return number_format($sell, 2, '.', '');
     }
 
+
+    /**
+     * Same compact key as OpenClaw normalize_part: strip non A-Z0-9, upper-case.
+     */
+    public function normalizePart(string $value): string
+    {
+        return strtoupper(preg_replace('/[^A-Z0-9]/i', '', $value) ?? '');
+    }
+
+    /**
+     * Heuristic: typed search looks like a catalog/supplier part number.
+     */
+    public function looksLikePartNumber(string $query): bool
+    {
+        $norm = $this->normalizePart($query);
+        if (strlen($norm) < 4) {
+            return false;
+        }
+        if (!preg_match('/\d/', $norm)) {
+            return false;
+        }
+        // Must include a letter (avoid pure numeric noise) OR long numeric article IDs (Burkert).
+        if (!preg_match('/[A-Z]/', $norm) && !preg_match('/^\d{5,9}$/', $norm)) {
+            return false;
+        }
+        return true;
+    }
+
     public function isZeroPrice(float $amount): bool
     {
         return abs($amount) < 0.00001;
