@@ -107,6 +107,14 @@ class SearchFallback extends Template
         return $this->bridgeHelper->getWhatsAppNumber();
     }
 
+    /**
+     * @return string[]
+     */
+    public function getAsyncBrands(): array
+    {
+        return $this->bridgeHelper->getAsyncBrands();
+    }
+
     private function hasExactCatalogMatch(object $resultBlock, string $query): bool
     {
         $queryNorm = $this->bridgeHelper->normalizePart($query);

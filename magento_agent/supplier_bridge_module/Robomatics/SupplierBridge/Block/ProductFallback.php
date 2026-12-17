@@ -91,4 +91,12 @@ class ProductFallback extends Template
     {
         return $this->bridgeHelper->getWhatsAppNumber();
     }
+
+    /**
+     * @return string[]
+     */
+    public function getAsyncBrands(): array
+    {
+        return $this->bridgeHelper->getAsyncBrands();
+    }
 }

@@ -117,5 +117,41 @@ class SupplierLookupAuthHelpers(unittest.TestCase):
         self.assertIn("MARKEM", payload["brands"])
 
 
+class SupplierLookupJobsTests(unittest.TestCase):
+    def test_async_job_starts_in_progress(self):
+        from supplier_lookup_jobs import get_supplier_job, start_supplier_job
+
+        with patch("supplier_lookup_jobs.lookup_supplier") as mock_lookup:
+            mock_lookup.return_value = {
+                "status": "quoted",
+                "brand": "SMC",
+                "part": "AS4000-04-H",
+                "cost_rm": "57.69",
+                "price_rm": None,
+                "lead_time": "1 week",
+                "source": "SMC_PORTAL",
+                "notes": "ok",
+                "qty": 1,
+                "markup_applied": False,
+            }
+            started = start_supplier_job(query="AS4000-04-H", brand="SMC", qty=1)
+            self.assertEqual(started["status"], "in_progress")
+            self.assertTrue(started.get("job_id"))
+            # Wait briefly for background thread
+            import time
+
+            deadline = time.time() + 2
+            final = None
+            while time.time() < deadline:
+                final = get_supplier_job(started["job_id"])
+                if final.get("status") != "in_progress":
+                    break
+                time.sleep(0.05)
+            self.assertIsNotNone(final)
+            self.assertEqual(final["status"], "quoted")
+            self.assertEqual(final["cost_rm"], "57.69")
+            mock_lookup.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

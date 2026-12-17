@@ -13,7 +13,9 @@ $defaultBrand = $block->getDefaultBrand();
          "formKey": "<?= $block->escapeHtmlAttr($block->getFormKey()) ?>",
          "initialQuery": "<?= $block->escapeHtmlAttr($query) ?>",
          "initialBrand": "<?= $block->escapeHtmlAttr($defaultBrand) ?>",
-         "whatsappNumber": "<?= $block->escapeHtmlAttr($block->getWhatsAppNumber()) ?>"
+         "whatsappNumber": "<?= $block->escapeHtmlAttr($block->getWhatsAppNumber()) ?>",
+         "asyncBrands": <?= /* @noEscape */ json_encode($block->getAsyncBrands()) ?>,
+         "maxPollMs": 180000
      }}'>
     <div class="robomatics-supplier-bridge__intro">
         <strong><?= $block->escapeHtml(__('Price on request')) ?></strong>

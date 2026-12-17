@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Robomatics\SupplierBridge\Controller\Lookup;
 
+use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\App\CsrfAwareActionInterface;
@@ -47,6 +48,7 @@ class Index implements HttpPostActionInterface, CsrfAwareActionInterface
 
         $query = trim((string)$this->request->getParam('query', ''));
         $brand = strtoupper(trim((string)$this->request->getParam('brand', '')));
+        $jobId = trim((string)$this->request->getParam('job_id', ''));
         $qty = (int)$this->request->getParam('qty', 1);
         if ($qty < 1) {
             $qty = 1;
@@ -74,6 +76,12 @@ class Index implements HttpPostActionInterface, CsrfAwareActionInterface
             ]);
         }
 
+        // Poll an in-flight SMC (async) job — do not flash TBC while portal scrapes.
+        if ($jobId !== '') {
+            $payload = $this->client->getJob($jobId, $brand !== '' ? $brand : null, $query);
+            return $result->setData($this->finalizePayload($payload, $query, $brand));
+        }
+
         if ($query === '') {
             return $result->setData([
                 'status' => 'not_found',
@@ -81,19 +89,32 @@ class Index implements HttpPostActionInterface, CsrfAwareActionInterface
             ]);
         }
 
-        $payload = $this->client->lookup($query, $brand !== '' ? $brand : null, $qty);
+        $async = $this->helper->brandUsesAsyncLookup($brand);
+        $payload = $this->client->lookup($query, $brand !== '' ? $brand : null, $qty, $async);
+        return $result->setData($this->finalizePayload($payload, $query, $brand));
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function finalizePayload(array $payload, string $query, string $brand): array
+    {
+        $status = (string)($payload['status'] ?? '');
+        if ($status === 'in_progress') {
+            $payload['notes'] = $payload['notes']
+                ?? 'Checking SMC dealer portal — please wait. Do not refresh.';
+            $payload['poll_after_ms'] = (int)($payload['poll_after_ms'] ?? 1500);
+            // No WhatsApp / price card until the portal returns a terminal status.
+            $payload['whatsapp_url'] = '';
+            $payload['price_rm'] = null;
+            return $payload;
+        }
 
         // Magento is the only markup layer: viewer-aware indicative price.
         $costRaw = $payload['cost_rm'] ?? ($payload['price_rm'] ?? null);
         $cost = is_numeric($costRaw) ? (float)$costRaw : 0.0;
-        $customer = null;
-        if ($this->customerSession->isLoggedIn()) {
-            try {
-                $customer = $this->customerSession->getCustomerData();
-            } catch (\Throwable $e) {
-                $customer = null;
-            }
-        }
+        $customer = $this->currentCustomer();
 
         $priced = $this->priceResolver->resolve($cost, $customer);
         if ($priced['price_rm'] !== null) {
@@ -103,7 +124,6 @@ class Index implements HttpPostActionInterface, CsrfAwareActionInterface
             $payload['pricing_mode'] = $priced['pricing_mode'];
             $payload['customer_group'] = $priced['customer_group'];
             $payload['markup_applied'] = $priced['pricing_mode'] !== 'staff_cost';
-            // Guests / non-staff: do not echo dealer cost in the card notes.
             if ($priced['pricing_mode'] === 'staff_cost') {
                 $notes = isset($payload['notes']) ? (string)$payload['notes'] : '';
                 $payload['notes'] = trim(
@@ -116,7 +136,6 @@ class Index implements HttpPostActionInterface, CsrfAwareActionInterface
                     . sprintf('Indicative for your account group (%s).', (string)$priced['customer_group'])
                 );
             } else {
-                // guest_markup — keep supplier notes, omit cost formula from UI
                 if (!isset($payload['notes']) || trim((string)$payload['notes']) === '') {
                     $payload['notes'] = 'Indicative storefront price (catalog markup).';
                 }
@@ -127,10 +146,21 @@ class Index implements HttpPostActionInterface, CsrfAwareActionInterface
         $lt = isset($payload['lead_time']) ? (string)$payload['lead_time'] : '';
         $part = isset($payload['part']) ? (string)$payload['part'] : $query;
         $respBrand = isset($payload['brand']) ? (string)$payload['brand'] : ($brand ?: 'UNKNOWN');
-        // WhatsApp prefill uses the same price_rm shown to this viewer.
         $payload['whatsapp_url'] = $this->helper->buildWhatsAppUrl($respBrand, $part, $price, $lt);
 
-        return $result->setData($payload);
+        return $payload;
+    }
+
+    private function currentCustomer(): ?CustomerInterface
+    {
+        if (!$this->customerSession->isLoggedIn()) {
+            return null;
+        }
+        try {
+            return $this->customerSession->getCustomerData();
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     public function createCsrfValidationException(RequestInterface $request): ?InvalidRequestException

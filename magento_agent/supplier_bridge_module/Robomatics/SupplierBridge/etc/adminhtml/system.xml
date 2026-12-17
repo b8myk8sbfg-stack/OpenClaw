@@ -51,6 +51,12 @@
                 <field id="timeout_seconds" translate="label" type="text" sortOrder="60"
                        showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>API Timeout (seconds)</label>
+                    <comment>Used for fast sync brands (Parker / Burkert / Markem). SMC uses async jobs + poll instead.</comment>
+                </field>
+                <field id="async_brands" translate="label comment" type="text" sortOrder="65"
+                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Async Brands</label>
+                    <comment>Comma-separated brands that start an OpenClaw background job and poll (default SMC). Storefront shows a waiting state — never flash TBC while the portal scrape is still running.</comment>
                 </field>
                 <field id="show_on_empty_search" translate="label" type="select" sortOrder="70"
                        showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">

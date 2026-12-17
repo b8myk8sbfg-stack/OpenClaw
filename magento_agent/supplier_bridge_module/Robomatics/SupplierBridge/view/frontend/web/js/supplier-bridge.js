@@ -6,22 +6,37 @@ define([
 
     /**
      * Explicit "Check suppliers" CTA — never auto-calls OpenClaw.
+     * SMC (async brands): poll job_id until portal returns; do not flash TBC mid-wait.
      */
     return function (config, element) {
         var $root = $(element);
         var $input = $root.find('.robomatics-supplier-bridge__input');
         var $status = $root.find('[data-role="status"]');
         var $card = $root.find('[data-role="card"]');
+        var $checkBtn = $root.find('[data-action="check"]');
         var selectedBrand = (config.initialBrand || '').toUpperCase();
+        var asyncBrands = (config.asyncBrands || ['SMC']).map(function (b) {
+            return String(b || '').toUpperCase();
+        });
+        var maxPollMs = parseInt(config.maxPollMs, 10) || 180000;
+        var pollTimer = null;
+        var busy = false;
 
-        function setStatus(text, isError) {
+        function setStatus(text, isError, isWaiting) {
             if (!text) {
-                $status.attr('hidden', true).text('');
+                $status.attr('hidden', true).text('').removeClass('is-error is-waiting');
                 return;
             }
             $status.removeAttr('hidden')
                 .toggleClass('is-error', !!isError)
+                .toggleClass('is-waiting', !!isWaiting)
                 .text(text);
+        }
+
+        function setBusy(isBusy) {
+            busy = !!isBusy;
+            $checkBtn.prop('disabled', busy);
+            $root.toggleClass('is-busy', busy);
         }
 
         function selectBrand(brand) {
@@ -37,6 +52,9 @@ define([
         }
 
         $root.on('click', '.robomatics-supplier-bridge__chip', function () {
+            if (busy) {
+                return;
+            }
             selectBrand($(this).data('brand'));
         });
 
@@ -52,7 +70,72 @@ define([
             return config.formKey || '';
         }
 
+        function clearPoll() {
+            if (pollTimer) {
+                clearTimeout(pollTimer);
+                pollTimer = null;
+            }
+        }
+
+        function postLookup(data) {
+            return $.ajax({
+                url: config.lookupUrl,
+                type: 'POST',
+                dataType: 'json',
+                data: $.extend({
+                    form_key: resolveFormKey(),
+                    qty: 1
+                }, data || {})
+            });
+        }
+
+        function handleResponse(resp, startedAt) {
+            resp = resp || {};
+            var status = resp.status || 'needs_quote';
+
+            if (status === 'in_progress' && resp.job_id) {
+                var elapsed = Date.now() - startedAt;
+                if (elapsed > maxPollMs) {
+                    setBusy(false);
+                    setStatus(
+                        'SMC portal is still working after a long wait. Try Check suppliers again, or continue on WhatsApp.',
+                        true,
+                        false
+                    );
+                    return;
+                }
+                var waitMs = parseInt(resp.poll_after_ms, 10) || 1500;
+                setStatus(
+                    resp.notes || 'Checking SMC dealer portal — please wait…',
+                    false,
+                    true
+                );
+                $card.attr('hidden', true).empty();
+                clearPoll();
+                pollTimer = setTimeout(function () {
+                    postLookup({
+                        job_id: resp.job_id,
+                        query: resp.part || $.trim($input.val() || ''),
+                        brand: selectedBrand
+                    }).done(function (next) {
+                        handleResponse(next || {}, startedAt);
+                    }).fail(function () {
+                        setBusy(false);
+                        setStatus('Lookup failed while waiting. Please try again or use WhatsApp.', true);
+                    });
+                }, waitMs);
+                return;
+            }
+
+            setBusy(false);
+            clearPoll();
+            renderCard(resp);
+        }
+
         $root.on('click', '[data-action="check"]', function () {
+            if (busy) {
+                return;
+            }
             var query = $.trim($input.val() || '');
             if (!query) {
                 setStatus('Enter a part number.', true);
@@ -63,22 +146,27 @@ define([
                 return;
             }
 
-            setStatus('Checking suppliers…', false);
+            clearPoll();
+            setBusy(true);
             $card.attr('hidden', true).empty();
 
-            $.ajax({
-                url: config.lookupUrl,
-                type: 'POST',
-                dataType: 'json',
-                data: {
-                    form_key: resolveFormKey(),
-                    query: query,
-                    brand: selectedBrand,
-                    qty: 1
-                }
+            var isAsync = asyncBrands.indexOf(selectedBrand) !== -1;
+            setStatus(
+                isAsync
+                    ? 'Checking SMC dealer portal — please wait…'
+                    : 'Checking suppliers…',
+                false,
+                isAsync
+            );
+
+            var startedAt = Date.now();
+            postLookup({
+                query: query,
+                brand: selectedBrand
             }).done(function (resp) {
-                renderCard(resp || {});
+                handleResponse(resp || {}, startedAt);
             }).fail(function () {
+                setBusy(false);
                 setStatus('Lookup failed. Please use WhatsApp for a quote.', true);
             });
         });
@@ -91,6 +179,12 @@ define([
             var notes = resp.notes || '';
             var wa = resp.whatsapp_url || '';
             var status = resp.status || 'needs_quote';
+
+            // Never paint a TBC quote card for in_progress (handled above).
+            if (status === 'in_progress') {
+                setStatus(notes || 'Checking suppliers — please wait…', false, true);
+                return;
+            }
 
             if (status === 'quoted') {
                 setStatus('Indicative supplier quote (not Magento stock).', false);

@@ -20,6 +20,7 @@ class Data extends AbstractHelper
     private const XML_WA_TPL = 'robomatics_supplier_bridge/general/whatsapp_template';
     private const XML_MARKUP = 'robomatics_supplier_bridge/general/markup_divisor';
     private const XML_STAFF_ALLOWLIST = 'robomatics_supplier_bridge/general/staff_cost_allowlist';
+    private const XML_ASYNC_BRANDS = 'robomatics_supplier_bridge/general/async_brands';
     private const ENV_STAFF_ALLOWLIST = 'ROBOMATICS_SUPPLIER_BRIDGE_STAFF_ALLOWLIST';
 
     public function isEnabled(?int $storeId = null): bool
@@ -58,6 +59,31 @@ class Data extends AbstractHelper
     {
         $value = (int)$this->scopeConfig->getValue(self::XML_TIMEOUT, ScopeInterface::SCOPE_STORE, $storeId);
         return $value > 0 ? $value : 45;
+    }
+
+    /**
+     * Brands that use OpenClaw async jobs + Magento poll (slow portal / Chrome).
+     *
+     * @return string[]
+     */
+    public function getAsyncBrands(?int $storeId = null): array
+    {
+        $raw = (string)$this->scopeConfig->getValue(self::XML_ASYNC_BRANDS, ScopeInterface::SCOPE_STORE, $storeId);
+        $parts = preg_split('/\s*,\s*/', strtoupper($raw)) ?: [];
+        $out = [];
+        foreach ($parts as $brand) {
+            $brand = trim($brand);
+            if ($brand !== '') {
+                $out[] = $brand;
+            }
+        }
+        return $out ?: ['SMC'];
+    }
+
+    public function brandUsesAsyncLookup(string $brand, ?int $storeId = null): bool
+    {
+        $brand = strtoupper(trim($brand));
+        return $brand !== '' && in_array($brand, $this->getAsyncBrands($storeId), true);
     }
 
     /**

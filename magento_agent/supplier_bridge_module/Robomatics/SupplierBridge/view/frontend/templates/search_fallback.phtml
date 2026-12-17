@@ -12,7 +12,9 @@ $related = $block->hasRelatedCatalogHits();
          "lookupUrl": "<?= $block->escapeUrl($block->getLookupUrl()) ?>",
          "formKey": "<?= $block->escapeHtmlAttr($block->getFormKey()) ?>",
          "initialQuery": "<?= $block->escapeHtmlAttr($query) ?>",
-         "whatsappNumber": "<?= $block->escapeHtmlAttr($block->getWhatsAppNumber()) ?>"
+         "whatsappNumber": "<?= $block->escapeHtmlAttr($block->getWhatsAppNumber()) ?>",
+         "asyncBrands": <?= /* @noEscape */ json_encode($block->getAsyncBrands()) ?>,
+         "maxPollMs": 180000
      }}'>
     <div class="robomatics-supplier-bridge__intro">
         <?php if ($related): ?>
