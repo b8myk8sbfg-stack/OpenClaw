@@ -90,6 +90,23 @@ class SupplierLookupServiceTests(unittest.TestCase):
         self.assertEqual(magento_sell, 63.15)
         self.assertEqual(openclaw_sell, 52.62)
 
+    def test_legris_spaced_tubing_returns_nett_cost(self):
+        result = svc.lookup_supplier(query="1025U16 04 11", brand="LEGRIS", qty=1)
+        self.assertEqual(result["status"], "quoted")
+        self.assertEqual(result["brand"], "LEGRIS")
+        self.assertEqual(result["cost_rm"], "743.51")
+        self.assertIsNone(result["price_rm"])
+        self.assertEqual(result["source"], "PARKER_PRICE_LIST")
+
+    def test_markem_brand_returns_list_as_cost(self):
+        result = svc.lookup_supplier(query="ENM10053306", brand="MARKEM", qty=1)
+        self.assertEqual(result["status"], "quoted")
+        self.assertEqual(result["brand"], "MARKEM")
+        self.assertEqual(result["cost_rm"], "2837.00")
+        self.assertIsNone(result["price_rm"])
+        self.assertEqual(result["source"], "MARKEM_IMAJE_PRICE_LIST")
+        self.assertEqual(result["lead_time"], "4-6 weeks")
+
 
 class SupplierLookupAuthHelpers(unittest.TestCase):
     def test_health_payload(self):
@@ -97,6 +114,7 @@ class SupplierLookupAuthHelpers(unittest.TestCase):
         self.assertTrue(payload["ok"])
         self.assertTrue(payload.get("returns_cost_only"))
         self.assertIn("SMC", payload["brands"])
+        self.assertIn("MARKEM", payload["brands"])
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ Set `robomatics_supplier_bridge/general/api_secret` to match OpenClaw env `OPENC
 ## Locked behaviour
 
 - Explicit **Check suppliers** only (no auto-lookup on empty search)
-- Brand chip required for SMC / Parker / Burkert
+- Brand chip required for SMC / Parker / Burkert / Markem
 - No Add to cart from supplier results
 - No Magento SKU create for supplier-only parts
 

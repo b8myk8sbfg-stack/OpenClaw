@@ -36,7 +36,7 @@
                 <field id="brands" translate="label comment" type="text" sortOrder="50"
                        showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>Brand Chips</label>
-                    <comment>Comma-separated. P1: SMC,PARKER,LEGRIS,BURKERT</comment>
+                    <comment>Comma-separated. P1: SMC,PARKER,LEGRIS,BURKERT,MARKEM</comment>
                 </field>
                                 <field id="markup_divisor" translate="label comment" type="text" sortOrder="55"
                        showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">

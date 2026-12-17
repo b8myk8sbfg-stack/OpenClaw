@@ -19,8 +19,11 @@ DEFAULT_LEAD_TIME = "12-14 weeks"
 MARKUP_DIVISOR = float(os.getenv("OPENCLAW_MARKUP_DIVISOR", "0.72"))
 BRAND_NAME = "PARKER"
 
+# Legris (and some Parker) PNs keep space-separated numeric size/colour tokens
+# after the base, e.g. "1025U16 04 11" or "0101 06 10". Without (?:\s+\d{2,4})*
+# those tokens fell into the description and duplicate bases collapsed in SQLite.
 PART_LINE_RE = re.compile(
-    r"^(?P<part>[A-Z0-9][A-Z0-9./\-]*)\s+(?P<rest>.+?)\s+"
+    r"^(?P<part>[A-Z0-9][A-Z0-9./\-]*(?:\s+\d{2,4})*)\s+(?P<rest>.+?)\s+"
     r"(?P<uom>EA|MT|KG|M|PC|SET|FT|MR)\s+"
     r"(?P<code>8C-[A-Z0-9]+)\s+"
     r"(?P<price>[0-9,]+(?:\.[0-9]+)?)\s*$",
@@ -41,6 +44,7 @@ PARKER_FAMILY_BRANDS = frozenset({
 PROD_CODE_FAMILY = {
     "8C-REC1": "RECTUS",
     "8C-REC2": "LEGRIS",
+    "8C-LG01": "LEGRIS",
     "8C-PF01": "PARFLEX",
     "8C-PF02": "PARFLEX",
     "8C-PF03": "PARFLEX",
@@ -78,8 +82,17 @@ def part_lookup_keys(part_no: str) -> list[str]:
             seen.add(key)
             keys.append(key)
 
-    add(normalize_part_number(part_no))
-    add(compact_part_number(part_no))
+    raw = str(part_no or "").strip().upper()
+    add(normalize_part_number(raw))
+    add(compact_part_number(raw))
+    # Hyphenated Legris typing: 1025U16-04-11 → also try spaced norm before compact.
+    if "-" in raw:
+        add(normalize_part_number(raw.replace("-", " ")))
+        add(compact_part_number(raw.replace("-", " ")))
+    # Spaced typing already covered by compact; add hyphenated norm for DB rows
+    # that retained hyphens in part_number_norm.
+    if " " in raw:
+        add(normalize_part_number(raw.replace(" ", "-")))
     return keys
 
 
@@ -397,7 +410,7 @@ def lookup_parker_quote(
         "lt": default_lead_time(),
         "prod_code": entry.get("prod_code"),
         "family_brand": family,
-        "brand": BRAND_NAME,
+        "brand": label_brand or BRAND_NAME,
         "source": "PARKER_PRICE_LIST",
         "needs_supplier": False,
     }

@@ -29,13 +29,24 @@ SUPPORTED_BRANDS = frozenset({
     "PARFLEX",
     "BURKERT",
     "BÜRKERT",
+    "MARKEM",
+    "MARKEM-IMAJE",
+    "IMAJE",
 })
 
 PARKER_FAMILY = frozenset({"PARKER", "LEGRIS", "RECTUS", "PARFLEX"})
+MARKEM_FAMILY = frozenset({"MARKEM", "MARKEM-IMAJE", "IMAJE", "MARKEM IMAJE"})
 
 
 def _canonical_brand(brand: str | None) -> str:
     value = str(brand or "").strip().upper().replace("BÜRKERT", "BURKERT")
+    value = value.replace("_", "-")
+    if value in {"MARKEM IMAJE", "MARKEMIMAJE"} or (
+        "MARKEM" in value.replace("-", " ") and "IMAJE" in value.replace("-", " ")
+    ):
+        return "MARKEM"
+    if value in {"MARKEM-IMAJE", "IMAJE", "MARKEM"}:
+        return "MARKEM"
     return value or "UNKNOWN"
 
 
@@ -233,6 +244,43 @@ def _lookup_parker_cost(part_no: str, qty: int, brand: str, search_context: str)
     )
 
 
+def _lookup_markem_cost(part_no: str, qty: int, search_context: str) -> dict[str, Any] | None:
+    """Markem-Imaje list price as cost_rm — Magento applies guest/staff markup rules."""
+    try:
+        import markem_imaje_price_list as markem_mod
+    except ImportError:
+        return None
+
+    quote = markem_mod.lookup_markem_imaje_quote(
+        part_no,
+        qty=qty,
+        search_context=search_context,
+    )
+    if not quote:
+        return None
+
+    cost = quote.get("list_price")
+    try:
+        cost_f = float(cost) if cost is not None else 0.0
+    except (TypeError, ValueError):
+        cost_f = 0.0
+    if cost_f <= 0:
+        return None
+
+    return _quoted_cost_response(
+        brand="MARKEM",
+        part=str(quote.get("material_key") or part_no),
+        cost_rm=cost_f,
+        lead_time=str(quote.get("lt") or ""),
+        source=str(quote.get("source") or "MARKEM_IMAJE_PRICE_LIST"),
+        qty=int(quote.get("qty") or qty),
+        notes=(
+            "Markem-Imaje list price as cost (no OpenClaw markup). "
+            "Magento applies catalog markup for storefront display."
+        ),
+    )
+
+
 def _lookup_burkert_cost(
     part_no: str,
     qty: int,
@@ -283,7 +331,7 @@ def lookup_supplier(
     qty: Any = 1,
 ) -> dict[str, Any]:
     """
-    Run SMC / Parker / Burkert routing for Magento.
+    Run SMC / Parker / Burkert / Markem-Imaje routing for Magento.
 
     Returns raw cost_rm (no OPENCLAW_MARKUP_DIVISOR). Magento marks up for display.
 
@@ -294,6 +342,7 @@ def lookup_supplier(
     """
     qty_i = _parse_qty(qty)
     part_no, brand_u = _normalize_query_and_brand(query=query, brand=brand, sku=sku)
+    brand_u = _canonical_brand(brand_u)
     search_context = str(query or part_no)
 
     if not part_no or not re.search(r"[A-Z0-9]", part_no, re.I):
@@ -319,10 +368,29 @@ def lookup_supplier(
                 "No Parker price-list hit — request quote via WhatsApp",
             )
 
+    try_markem = brand_u in MARKEM_FAMILY or brand_u == "MARKEM"
+    if try_markem:
+        row = _lookup_markem_cost(part_no, qty_i, search_context)
+        if row:
+            return row
+        return _needs_quote_response(
+            part_no,
+            "MARKEM",
+            "No Markem-Imaje price-list hit — request quote via WhatsApp",
+        )
+
     try:
         from inquiry_extraction_helper import looks_like_burkert_article_id
+        from markem_imaje_price_list import looks_like_markem_imaje_material
     except ImportError:
         looks_like_burkert_article_id = lambda _: False  # noqa: E731
+        looks_like_markem_imaje_material = lambda _: False  # noqa: E731
+
+    # Auto-detect Markem material keys when no brand chip (ENM… / long numeric).
+    if brand_u == "UNKNOWN" and looks_like_markem_imaje_material(part_no):
+        row = _lookup_markem_cost(part_no, qty_i, search_context)
+        if row:
+            return row
 
     if brand_u == "BURKERT" or looks_like_burkert_article_id(part_no):
         row = _lookup_burkert_cost(
@@ -337,9 +405,11 @@ def lookup_supplier(
             part_no, "BURKERT", "No Burkert price-list hit — request quote via WhatsApp"
         )
 
-    if brand_u != "UNKNOWN" and brand_u in {
-        b.replace("BÜRKERT", "BURKERT") for b in SUPPORTED_BRANDS
-    }:
+    supported = {
+        b.replace("BÜRKERT", "BURKERT").replace("MARKEM-IMAJE", "MARKEM")
+        for b in SUPPORTED_BRANDS
+    } | {"MARKEM"}
+    if brand_u != "UNKNOWN" and brand_u in supported:
         return _needs_quote_response(
             part_no, brand_u, "No supplier list/portal hit — request quote via WhatsApp"
         )
@@ -347,17 +417,22 @@ def lookup_supplier(
     return _needs_quote_response(
         part_no,
         brand_u,
-        "Select a brand chip (SMC / Parker / Burkert) or request quote via WhatsApp. "
+        "Select a brand chip (SMC / Parker / Burkert / Markem) or request quote via WhatsApp. "
         "Bare SMC part numbers are not auto-detected.",
     )
 
 
 def health_payload() -> dict[str, Any]:
+    brands = {
+        b.replace("BÜRKERT", "BURKERT").replace("MARKEM-IMAJE", "MARKEM")
+        for b in SUPPORTED_BRANDS
+    }
+    brands.discard("IMAJE")
     return {
         "ok": True,
         "service": "openclaw-supplier-lookup",
         "version": VERSION,
-        "brands": sorted({b.replace("BÜRKERT", "BURKERT") for b in SUPPORTED_BRANDS}),
+        "brands": sorted(brands),
         "returns_cost_only": True,
         "smc_portal_enabled": os.getenv("SMC_PORTAL_ENABLED", "1").strip().lower()
         not in ("0", "false", "no", "off"),

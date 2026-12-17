@@ -59,7 +59,7 @@ define([
                 return;
             }
             if (!selectedBrand) {
-                setStatus('Select a brand chip first (SMC / Parker / Burkert).', true);
+                setStatus('Select a brand chip first (SMC / Parker / Burkert / Markem).', true);
                 return;
             }
 

@@ -54,7 +54,13 @@ class Index implements HttpPostActionInterface, CsrfAwareActionInterface
 
         $allowed = $this->helper->getBrands();
         // Parker family aliases always allowed when PARKER/LEGRIS present
-        $allowedSet = array_unique(array_merge($allowed, ['PARKER', 'LEGRIS', 'RECTUS', 'PARFLEX', 'BURKERT', 'SMC']));
+        $allowedSet = array_unique(array_merge($allowed, [
+            'PARKER', 'LEGRIS', 'RECTUS', 'PARFLEX', 'BURKERT', 'SMC',
+            'MARKEM', 'MARKEM-IMAJE', 'IMAJE',
+        ]));
+        if ($brand === 'MARKEM-IMAJE' || $brand === 'IMAJE') {
+            $brand = 'MARKEM';
+        }
         if ($brand !== '' && !in_array($brand, $allowedSet, true)) {
             return $result->setData([
                 'status' => 'needs_quote',

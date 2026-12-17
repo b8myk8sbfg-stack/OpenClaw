@@ -71,10 +71,15 @@ class Data extends AbstractHelper
         foreach ($parts as $brand) {
             $brand = trim($brand);
             if ($brand !== '') {
-                $out[] = $brand === 'BÜRKERT' ? 'BURKERT' : $brand;
+                if ($brand === 'BÜRKERT') {
+                    $brand = 'BURKERT';
+                } elseif (in_array($brand, ['MARKEM-IMAJE', 'MARKEMIMAJE', 'IMAJE'], true)) {
+                    $brand = 'MARKEM';
+                }
+                $out[] = $brand;
             }
         }
-        return $out ?: ['SMC', 'PARKER', 'LEGRIS', 'BURKERT'];
+        return $out ?: ['SMC', 'PARKER', 'LEGRIS', 'BURKERT', 'MARKEM'];
     }
 
     public function getPhone(?int $storeId = null): string
