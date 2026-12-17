@@ -17,6 +17,7 @@ class Data extends AbstractHelper
     private const XML_EMPTY_SEARCH = 'robomatics_supplier_bridge/general/show_on_empty_search';
     private const XML_ZERO_PDP = 'robomatics_supplier_bridge/general/show_on_zero_price_pdp';
     private const XML_WA_TPL = 'robomatics_supplier_bridge/general/whatsapp_template';
+    private const XML_MARKUP = 'robomatics_supplier_bridge/general/markup_divisor';
 
     public function isEnabled(?int $storeId = null): bool
     {
@@ -110,6 +111,30 @@ class Data extends AbstractHelper
             $leadTime !== '' ? $leadTime : 'TBC'
         )->render();
         return 'https://wa.me/' . $number . '?text=' . rawurlencode($message);
+    }
+
+
+    /**
+     * Same convention as Magento OBM catalog: sell = cost / divisor (default 0.6).
+     */
+    public function getMarkupDivisor(?int $storeId = null): float
+    {
+        $raw = (string)$this->scopeConfig->getValue(self::XML_MARKUP, ScopeInterface::SCOPE_STORE, $storeId);
+        $value = (float)$raw;
+        return $value > 0 ? $value : 0.6;
+    }
+
+    /**
+     * Apply Magento catalog markup to raw supplier cost.
+     */
+    public function sellPriceFromCost(float $cost, ?int $storeId = null): ?string
+    {
+        if ($cost <= 0) {
+            return null;
+        }
+        $divisor = $this->getMarkupDivisor($storeId);
+        $sell = $cost / $divisor;
+        return number_format($sell, 2, '.', '');
     }
 
     public function isZeroPrice(float $amount): bool

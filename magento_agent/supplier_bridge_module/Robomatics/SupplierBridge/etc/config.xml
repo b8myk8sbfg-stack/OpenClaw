@@ -13,6 +13,7 @@
                 <timeout_seconds>45</timeout_seconds>
                 <show_on_empty_search>1</show_on_empty_search>
                 <show_on_zero_price_pdp>1</show_on_zero_price_pdp>
+                <markup_divisor>0.6</markup_divisor>
                 <whatsapp_template>Hi Robomatics, please quote %1 %2 (indicative RM %3, LT %4).</whatsapp_template>
             </general>
         </robomatics_supplier_bridge>

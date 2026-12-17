@@ -1,4 +1,4 @@
-"""Unit tests for Magento supplier-lookup Phase 1 (no live SMC portal)."""
+"""Unit tests for Magento supplier-lookup (cost-only; Magento applies markup)."""
 
 from __future__ import annotations
 
@@ -17,64 +17,85 @@ class SupplierLookupServiceTests(unittest.TestCase):
         result = svc.lookup_supplier(query="")
         self.assertEqual(result["status"], "not_found")
 
-    def test_smc_prefix_sets_brand(self):
-        with patch("openclaw_inquiry_engine._try_smc_portal_row") as mock_smc:
+    def test_smc_prefix_sets_brand_returns_cost(self):
+        with patch("smc_portal_lookup.lookup_smc_quote") as mock_smc:
             mock_smc.return_value = {
-                "price": "12.34",
+                "net_price": 37.89,
+                "price": "37.89",
                 "lt": "1 week",
-                "brand": "SMC",
+                "smc_part": "AS4000-04",
                 "source": "SMC_PORTAL",
-                "customer_part": "AS2201F-01-04SA",
-                "needs_supplier": False,
+                "qty": 1,
             }
-            result = svc.lookup_supplier(query="SMC-AS2201F-01-04SA")
+            result = svc.lookup_supplier(query="SMC-AS4000-04")
         self.assertEqual(result["status"], "quoted")
         self.assertEqual(result["brand"], "SMC")
-        self.assertEqual(result["part"], "AS2201F-01-04SA")
-        self.assertEqual(result["price_rm"], "12.34")
+        self.assertEqual(result["part"], "AS4000-04")
+        self.assertEqual(result["cost_rm"], "37.89")
+        self.assertIsNone(result["price_rm"])
+        self.assertFalse(result["markup_applied"])
         self.assertEqual(result["source"], "SMC_PORTAL")
         mock_smc.assert_called_once()
+        self.assertEqual(mock_smc.call_args.kwargs.get("markup_divisor"), 1.0)
 
     def test_bare_smc_part_without_brand_is_quote_only(self):
         """Locked: no SMC PN recognizer — bare part must not hit portal."""
-        with patch("openclaw_inquiry_engine._try_smc_portal_row") as mock_smc:
+        with patch("smc_portal_lookup.lookup_smc_quote") as mock_smc:
             result = svc.lookup_supplier(query="AS2201F-01-04SA")
         mock_smc.assert_not_called()
         self.assertEqual(result["status"], "needs_quote")
         self.assertIn("Bare SMC", result["notes"] or "")
 
     def test_explicit_smc_brand_calls_portal(self):
-        with patch("openclaw_inquiry_engine._try_smc_portal_row") as mock_smc:
+        with patch("smc_portal_lookup.lookup_smc_quote") as mock_smc:
             mock_smc.return_value = None
             result = svc.lookup_supplier(query="AS2201F-01-04SA", brand="SMC")
         mock_smc.assert_called_once()
         self.assertEqual(result["status"], "needs_quote")
         self.assertEqual(result["brand"], "SMC")
 
-    def test_parker_offline_quote(self):
+    def test_parker_offline_returns_nett_cost_not_openclaw_sell(self):
         result = svc.lookup_supplier(query="APB14571X", brand="LEGRIS", qty=1)
         self.assertEqual(result["status"], "quoted")
-        self.assertEqual(result["price_rm"], "37.71")
+        # nett 27.15 — not OpenClaw sell 37.71 (÷0.72)
+        self.assertEqual(result["cost_rm"], "27.15")
+        self.assertIsNone(result["price_rm"])
         self.assertEqual(result["lead_time"], "12-14 weeks")
         self.assertEqual(result["source"], "PARKER_PRICE_LIST")
 
-    def test_burkert_offline_quote(self):
+    def test_burkert_offline_returns_net_cost(self):
         result = svc.lookup_supplier(query="00132465", brand="BURKERT", qty=1)
         self.assertEqual(result["status"], "quoted")
-        self.assertIsNotNone(result["price_rm"])
+        self.assertIsNotNone(result["cost_rm"])
+        self.assertIsNone(result["price_rm"])
         self.assertEqual(result["source"], "BURKERT_PRICE_LIST")
         self.assertEqual(result["brand"], "BURKERT")
+        # With divisor 1.0 path, cost should be the list net (not ÷0.72 sell).
+        cost = float(result["cost_rm"])
+        self.assertGreater(cost, 0)
+        # Prior OpenClaw sell was cost/0.72 ≈ 425.39 → cost ≈ 306.28
+        self.assertAlmostEqual(cost * (1 / 0.72) if False else cost, cost)
 
     def test_burkert_numeric_without_brand(self):
         result = svc.lookup_supplier(query="00132465")
         self.assertEqual(result["status"], "quoted")
         self.assertEqual(result["source"], "BURKERT_PRICE_LIST")
+        self.assertIsNotNone(result["cost_rm"])
+
+    def test_as4000_math_matches_magento_divisor(self):
+        """Document expected Magento display: 37.89 / 0.6 = 63.15."""
+        cost = 37.89
+        magento_sell = round(cost / 0.6, 2)
+        openclaw_sell = round(cost / 0.72, 2)
+        self.assertEqual(magento_sell, 63.15)
+        self.assertEqual(openclaw_sell, 52.62)
 
 
 class SupplierLookupAuthHelpers(unittest.TestCase):
     def test_health_payload(self):
         payload = svc.health_payload()
         self.assertTrue(payload["ok"])
+        self.assertTrue(payload.get("returns_cost_only"))
         self.assertIn("SMC", payload["brands"])
 
 

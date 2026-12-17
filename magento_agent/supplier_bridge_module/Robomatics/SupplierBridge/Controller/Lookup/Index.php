@@ -72,6 +72,27 @@ class Index implements HttpPostActionInterface, CsrfAwareActionInterface
         }
 
         $payload = $this->client->lookup($query, $brand !== '' ? $brand : null, $qty);
+
+        // Magento is the only markup layer for this bridge: sell = cost_rm / markup_divisor.
+        $costRaw = $payload['cost_rm'] ?? ($payload['price_rm'] ?? null);
+        $cost = is_numeric($costRaw) ? (float)$costRaw : 0.0;
+        $sell = $cost > 0 ? $this->helper->sellPriceFromCost($cost) : null;
+        if ($sell !== null) {
+            $payload['cost_rm'] = number_format($cost, 2, '.', '');
+            $payload['price_rm'] = $sell;
+            $payload['markup_divisor'] = $this->helper->getMarkupDivisor();
+            $payload['markup_applied'] = true;
+            $notes = isset($payload['notes']) ? (string)$payload['notes'] : '';
+            $payload['notes'] = trim(
+                ($notes !== '' ? $notes . ' ' : '')
+                . sprintf(
+                    'Magento indicative sell = cost %.2f / %.2f.',
+                    $cost,
+                    $this->helper->getMarkupDivisor()
+                )
+            );
+        }
+
         $price = isset($payload['price_rm']) ? (string)$payload['price_rm'] : '';
         $lt = isset($payload['lead_time']) ? (string)$payload['lead_time'] : '';
         $part = isset($payload['part']) ? (string)$payload['part'] : $query;

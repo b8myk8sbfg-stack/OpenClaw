@@ -16,3 +16,10 @@ Set `robomatics_supplier_bridge/general/api_secret` to match OpenClaw env `OPENC
 - Brand chip required for SMC / Parker / Burkert
 - No Add to cart from supplier results
 - No Magento SKU create for supplier-only parts
+
+
+## Markup
+
+OpenClaw returns raw `cost_rm`. Magento applies `robomatics_supplier_bridge/general/markup_divisor` (default 0.6):
+
+`price_rm = cost_rm / 0.6`  (e.g. AS4000-04: 37.89 → 63.15)
