@@ -99,7 +99,11 @@ class SearchFallback extends Template
 
     public function getLookupUrl(): string
     {
-        return $this->getUrl('supplierbridge/lookup/index');
+        // Path-only so phones stay on the host they opened (www vs apex)
+        // and never POST to Magento's canonical base URL or localhost.
+        $absolute = $this->getUrl('supplierbridge/lookup/index');
+        $path = parse_url($absolute, PHP_URL_PATH);
+        return is_string($path) && $path !== '' ? $path : '/supplierbridge/lookup/index/';
     }
 
     public function getWhatsAppNumber(): string

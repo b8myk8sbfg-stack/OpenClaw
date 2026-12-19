@@ -8,14 +8,14 @@ $brands = $block->getBrands();
 $defaultBrand = $block->getDefaultBrand();
 ?>
 <div class="robomatics-supplier-bridge robomatics-supplier-bridge--pdp"
-     data-mage-init='{"Robomatics_SupplierBridge/js/supplier-bridge": {
+     data-mage-init='{"Robomatics_SupplierBridge/js/supplier-lookup": {
          "lookupUrl": "<?= $block->escapeUrl($block->getLookupUrl()) ?>",
          "formKey": "<?= $block->escapeHtmlAttr($block->getFormKey()) ?>",
          "initialQuery": "<?= $block->escapeHtmlAttr($query) ?>",
          "initialBrand": "<?= $block->escapeHtmlAttr($defaultBrand) ?>",
          "whatsappNumber": "<?= $block->escapeHtmlAttr($block->getWhatsAppNumber()) ?>",
          "asyncBrands": <?= /* @noEscape */ json_encode($block->getAsyncBrands()) ?>,
-         "maxPollMs": 180000
+         "maxPollMs": 300000
      }}'>
     <div class="robomatics-supplier-bridge__intro">
         <strong><?= $block->escapeHtml(__('Price on request')) ?></strong>
@@ -46,3 +46,38 @@ $defaultBrand = $block->getDefaultBrand();
     <div class="robomatics-supplier-bridge__status" data-role="status" hidden></div>
     <div class="robomatics-supplier-bridge__card" data-role="card" hidden></div>
 </div>
+<script>
+(function () {
+    var moduleId = 'Robomatics_SupplierBridge/js/supplier-lookup';
+    function boot() {
+        if (typeof require !== 'function') {
+            setTimeout(boot, 40);
+            return;
+        }
+        require([moduleId], function (widget) {
+            var nodes = document.querySelectorAll('.robomatics-supplier-bridge');
+            for (var i = 0; i < nodes.length; i++) {
+                var el = nodes[i];
+                if (el.getAttribute('data-bridge-ready') === '1') {
+                    continue;
+                }
+                var raw = el.getAttribute('data-mage-init') || '';
+                var parsed = {};
+                try {
+                    parsed = JSON.parse(raw);
+                } catch (e) {
+                    continue;
+                }
+                var cfg = parsed[moduleId] || parsed['Robomatics_SupplierBridge/js/supplier-bridge'] || {};
+                el.setAttribute('data-bridge-ready', '1');
+                widget(cfg, el);
+            }
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+    } else {
+        boot();
+    }
+})();
+</script>

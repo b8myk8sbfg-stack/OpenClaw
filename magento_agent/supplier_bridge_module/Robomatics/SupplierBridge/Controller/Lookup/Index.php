@@ -102,12 +102,32 @@ class Index implements HttpPostActionInterface, CsrfAwareActionInterface
     {
         $status = (string)($payload['status'] ?? '');
         if ($status === 'in_progress') {
+            $jobId = trim((string)($payload['job_id'] ?? ''));
+            if ($jobId === '') {
+                return [
+                    'status' => 'needs_quote',
+                    'brand' => $brand !== '' ? $brand : (string)($payload['brand'] ?? 'UNKNOWN'),
+                    'part' => (string)($payload['part'] ?? $query),
+                    'cost_rm' => null,
+                    'price_rm' => null,
+                    'lead_time' => null,
+                    'source' => $payload['source'] ?? null,
+                    'notes' => 'Supplier lookup did not start. Please try again or use WhatsApp.',
+                    'whatsapp_url' => $this->helper->buildWhatsAppUrl(
+                        $brand !== '' ? $brand : 'UNKNOWN',
+                        $query,
+                        '',
+                        ''
+                    ),
+                ];
+            }
             $payload['notes'] = $payload['notes']
                 ?? 'Checking SMC dealer portal — please wait. Do not refresh.';
             $payload['poll_after_ms'] = (int)($payload['poll_after_ms'] ?? 1500);
             // No WhatsApp / price card until the portal returns a terminal status.
             $payload['whatsapp_url'] = '';
             $payload['price_rm'] = null;
+            $payload['lead_time'] = null;
             return $payload;
         }
 
