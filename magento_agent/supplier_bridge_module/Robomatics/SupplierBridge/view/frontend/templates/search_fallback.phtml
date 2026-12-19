@@ -1,0 +1,87 @@
+<?php
+/** @var \Robomatics\SupplierBridge\Block\SearchFallback $block */
+if (!$block->isVisible()) {
+    return;
+}
+$query = $block->getSearchQuery();
+$brands = $block->getBrands();
+$related = $block->hasRelatedCatalogHits();
+?>
+<div class="robomatics-supplier-bridge"
+     data-mage-init='{"Robomatics_SupplierBridge/js/supplier-lookup": {
+         "lookupUrl": "<?= $block->escapeUrl($block->getLookupUrl()) ?>",
+         "formKey": "<?= $block->escapeHtmlAttr($block->getFormKey()) ?>",
+         "initialQuery": "<?= $block->escapeHtmlAttr($query) ?>",
+         "whatsappNumber": "<?= $block->escapeHtmlAttr($block->getWhatsAppNumber()) ?>",
+         "asyncBrands": <?= /* @noEscape */ json_encode($block->getAsyncBrands()) ?>,
+         "maxPollMs": 300000
+     }}'>
+    <div class="robomatics-supplier-bridge__intro">
+        <?php if ($related): ?>
+            <strong><?= $block->escapeHtml(__('No exact catalog match for %1', $query)) ?></strong>
+            <p><?= $block->escapeHtml(__('Related products may be listed above. You can still check suppliers for this exact part (SMC / Parker / Burkert / Markem). Indicative quote only — not Add to Cart from supplier stock.')) ?></p>
+        <?php else: ?>
+            <strong><?= $block->escapeHtml(__('No catalog matches')) ?></strong>
+            <p><?= $block->escapeHtml(__('Optionally check supplier price lists (SMC / Parker / Burkert / Markem). This does not add stock to the cart — you get an indicative quote and can continue on WhatsApp.')) ?></p>
+        <?php endif; ?>
+    </div>
+    <div class="robomatics-supplier-bridge__chips" role="group" aria-label="<?= $block->escapeHtmlAttr(__('Brand')) ?>">
+        <?php foreach ($brands as $brand): ?>
+            <button type="button"
+                    class="robomatics-supplier-bridge__chip"
+                    data-brand="<?= $block->escapeHtmlAttr($brand) ?>">
+                <?= $block->escapeHtml($brand) ?>
+            </button>
+        <?php endforeach; ?>
+    </div>
+    <div class="robomatics-supplier-bridge__form">
+        <label class="robomatics-supplier-bridge__label" for="robomatics-supplier-query">
+            <?= $block->escapeHtml(__('Part number')) ?>
+        </label>
+        <input id="robomatics-supplier-query"
+               class="robomatics-supplier-bridge__input"
+               type="text"
+               value="<?= $block->escapeHtmlAttr($query) ?>"
+               autocomplete="off"/>
+        <button type="button" class="action primary robomatics-supplier-bridge__check" data-action="check">
+            <?= $block->escapeHtml(__('Check suppliers')) ?>
+        </button>
+    </div>
+    <div class="robomatics-supplier-bridge__status" data-role="status" hidden></div>
+    <div class="robomatics-supplier-bridge__card" data-role="card" hidden></div>
+</div>
+<script>
+(function () {
+    var moduleId = 'Robomatics_SupplierBridge/js/supplier-lookup';
+    function boot() {
+        if (typeof require !== 'function') {
+            setTimeout(boot, 40);
+            return;
+        }
+        require([moduleId], function (widget) {
+            var nodes = document.querySelectorAll('.robomatics-supplier-bridge');
+            for (var i = 0; i < nodes.length; i++) {
+                var el = nodes[i];
+                if (el.getAttribute('data-bridge-ready') === '1') {
+                    continue;
+                }
+                var raw = el.getAttribute('data-mage-init') || '';
+                var parsed = {};
+                try {
+                    parsed = JSON.parse(raw);
+                } catch (e) {
+                    continue;
+                }
+                var cfg = parsed[moduleId] || parsed['Robomatics_SupplierBridge/js/supplier-bridge'] || {};
+                el.setAttribute('data-bridge-ready', '1');
+                widget(cfg, el);
+            }
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+    } else {
+        boot();
+    }
+})();
+</script>

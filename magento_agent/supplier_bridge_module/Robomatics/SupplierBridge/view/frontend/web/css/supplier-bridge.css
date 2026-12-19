@@ -1,0 +1,107 @@
+.robomatics-supplier-bridge {
+    margin: 1.5rem 0;
+    padding: 1.25rem;
+    border: 1px solid #d0d0d0;
+    background: #fafafa;
+}
+
+.robomatics-supplier-bridge__intro p {
+    margin: 0.5rem 0 0;
+    max-width: 42rem;
+}
+
+.robomatics-supplier-bridge__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1rem 0;
+}
+
+.robomatics-supplier-bridge__chip {
+    border: 1px solid #222;
+    background: #fff;
+    padding: 0.4rem 0.85rem;
+    cursor: pointer;
+}
+
+.robomatics-supplier-bridge__chip.is-active {
+    background: #222;
+    color: #fff;
+}
+
+.robomatics-supplier-bridge__form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: flex-end;
+}
+
+.robomatics-supplier-bridge__label {
+    display: block;
+    width: 100%;
+    font-weight: 600;
+}
+
+.robomatics-supplier-bridge__input {
+    min-width: 16rem;
+    flex: 1 1 12rem;
+    padding: 0.5rem 0.65rem;
+}
+
+.robomatics-supplier-bridge__status {
+    margin-top: 0.85rem;
+}
+
+.robomatics-supplier-bridge__status.is-error {
+    color: #a00;
+}
+
+.robomatics-supplier-bridge__status.is-waiting {
+    color: #1a1a1a;
+    font-weight: 600;
+}
+
+.robomatics-supplier-bridge.is-busy .robomatics-supplier-bridge__check {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.robomatics-supplier-bridge.is-busy .robomatics-supplier-bridge__chip {
+    pointer-events: none;
+    opacity: 0.7;
+}
+
+.robomatics-supplier-bridge__card {
+    margin-top: 1rem;
+}
+
+.robomatics-supplier-bridge__quote {
+    display: grid;
+    gap: 0.45rem;
+    padding: 1rem;
+    background: #fff;
+    border: 1px solid #ccc;
+}
+
+.robomatics-supplier-bridge__quote > div {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: space-between;
+    max-width: 28rem;
+}
+
+.robomatics-supplier-bridge__notes,
+.robomatics-supplier-bridge__disclaimer {
+    margin: 0.5rem 0 0;
+    font-size: 0.9rem;
+    color: #555;
+}
+
+.robomatics-supplier-bridge__wa {
+    display: inline-block;
+    margin-top: 0.75rem;
+}
+
+.robomatics-supplier-bridge--pdp {
+    margin-top: 1rem;
+}

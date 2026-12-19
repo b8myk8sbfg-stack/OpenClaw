@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <robomatics_supplier_bridge>
+            <general>
+                <enabled>1</enabled>
+                <api_url>http://127.0.0.1:9787</api_url>
+                <!-- Set api_secret via Admin or bin/magento config:set — do not commit real secrets -->
+                <api_secret></api_secret>
+                <phone>+60167108883</phone>
+                <brands>SMC,PARKER,LEGRIS,BURKERT,MARKEM</brands>
+                <timeout_seconds>45</timeout_seconds>
+                <async_brands>SMC</async_brands>
+                <show_on_empty_search>1</show_on_empty_search>
+                <show_on_zero_price_pdp>1</show_on_zero_price_pdp>
+                <markup_divisor>0.6</markup_divisor>
+                <staff_cost_allowlist>admin,stephen,annie</staff_cost_allowlist>
+                <whatsapp_template>Hi Robomatics, please quote %1 %2 (indicative RM %3, LT %4).</whatsapp_template>
+            </general>
+        </robomatics_supplier_bridge>
+    </default>
+</config>

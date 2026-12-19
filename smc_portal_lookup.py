@@ -20,6 +20,7 @@ import json
 import os
 import re
 import socket
+import threading
 import time
 from datetime import datetime, timedelta
 from typing import Any
@@ -70,6 +71,57 @@ SMC_CONFIG_FILE = os.path.join(BASE_DIR, "smc_portal_config.json")
 
 _DRIVER: webdriver.Chrome | None = None
 _SESSION_READY = False
+_LOOKUP_LOCK = threading.Lock()
+_LAST_ACTIVITY = 0.0
+_IDLE_WATCHDOG_STARTED = False
+_IDLE_WATCHDOG_LOCK = threading.Lock()
+
+
+def _idle_logout_seconds() -> float:
+    try:
+        return float(os.getenv("SMC_PORTAL_IDLE_LOGOUT_SECONDS", "60"))
+    except (TypeError, ValueError):
+        return 60.0
+
+
+def touch_smc_activity() -> None:
+    """Mark portal activity so the idle watchdog does not log off mid-lookup."""
+    global _LAST_ACTIVITY
+    _LAST_ACTIVITY = time.time()
+    _ensure_idle_watchdog()
+
+
+def _ensure_idle_watchdog() -> None:
+    global _IDLE_WATCHDOG_STARTED
+    with _IDLE_WATCHDOG_LOCK:
+        if _IDLE_WATCHDOG_STARTED:
+            return
+        _IDLE_WATCHDOG_STARTED = True
+
+    def _watch() -> None:
+        global _LAST_ACTIVITY
+        while True:
+            time.sleep(5)
+            idle_limit = _idle_logout_seconds()
+            if idle_limit <= 0:
+                continue
+            if _DRIVER is None or _LAST_ACTIVITY <= 0:
+                continue
+            idle_for = time.time() - _LAST_ACTIVITY
+            if idle_for < idle_limit:
+                continue
+            print(
+                f"⏰ [SMC] Idle {idle_for:.0f}s ≥ {idle_limit:.0f}s — logging off dealer portal"
+            )
+            try:
+                close_driver(logout=True)
+            except Exception as exc:
+                print(f"⚠️ [SMC] Idle logout failed: {exc}")
+            finally:
+                # Reset so we do not spam logout after Chrome is already closed.
+                _LAST_ACTIVITY = 0.0
+
+    threading.Thread(target=_watch, name="smc-idle-logout", daemon=True).start()
 
 MONEY_RE = re.compile(
     r"(?:MYR|RM)\s*(\d{1,3}(?:,\d{3})*(?:\.\d{2})?|\d+(?:\.\d{2})?)",
@@ -1245,43 +1297,56 @@ def lookup_smc_quote(
             try:
                 if float(cached.get("net_price") or 0) > 0:
                     print(f"   ♻️ [SMC] Cache hit for {part_no!r}")
+                    touch_smc_activity()
                     return dict(cached)
             except (TypeError, ValueError):
                 pass
         if cached:
             print(f"   ♻️ [SMC] Ignoring cached incomplete quote for {part_no!r} — re-querying portal")
 
-    try:
-        driver = get_driver()
-        hit = search_portal_part(driver, part_no)
-        if not hit:
-            print(f"   🔁 [SMC] No portal match on first pass for {part_no!r} — retrying enquiry")
-            time.sleep(3)
+    # Serialize Chrome portal scrapes; Magento may poll while a job is running.
+    with _LOOKUP_LOCK:
+        touch_smc_activity()
+        hit = None
+        try:
+            driver = get_driver()
+            touch_smc_activity()
             hit = search_portal_part(driver, part_no)
-        if hit and hit.get("net_price") is None:
-            print(f"   🔁 [SMC] Price missing on first scrape for {part_no!r} — retrying")
-            time.sleep(2)
-            _scroll_item_grid(driver)
-            time.sleep(1)
-            retry_hit = search_portal_part(driver, part_no)
-            if retry_hit and retry_hit.get("net_price") is not None:
-                hit = retry_hit
-    except Exception as exc:
-        print(f"❌ [SMC] Portal lookup failed for {part_no!r}: {exc}")
-        return None
+            touch_smc_activity()
+            if not hit:
+                print(f"   🔁 [SMC] No portal match on first pass for {part_no!r} — retrying enquiry")
+                time.sleep(3)
+                touch_smc_activity()
+                hit = search_portal_part(driver, part_no)
+            if hit and hit.get("net_price") is None:
+                print(f"   🔁 [SMC] Price missing on first scrape for {part_no!r} — retrying")
+                time.sleep(2)
+                _scroll_item_grid(driver)
+                time.sleep(1)
+                touch_smc_activity()
+                retry_hit = search_portal_part(driver, part_no)
+                if retry_hit and retry_hit.get("net_price") is not None:
+                    hit = retry_hit
+        except Exception as exc:
+            print(f"❌ [SMC] Portal lookup failed for {part_no!r}: {exc}")
+            touch_smc_activity()
+            return None
+        finally:
+            touch_smc_activity()
 
-    if not hit:
-        return None
+        if not hit:
+            return None
 
-    quote = _build_quote_from_hit(hit, part_no, qty, markup_divisor)
-    lead_time = quote["lt"]
-    price_display = quote["price"]
-    matched_part = quote["smc_part"]
+        quote = _build_quote_from_hit(hit, part_no, qty, markup_divisor)
+        lead_time = quote["lt"]
+        price_display = quote["price"]
+        matched_part = quote["smc_part"]
 
-    if quote.get("net_price") is not None and float(quote.get("net_price") or 0) > 0:
-        _cache_put(part_no, quote)
-    else:
-        print(f"   ⚠️ [SMC] {matched_part}: description found but N/Price empty — not caching")
+        if quote.get("net_price") is not None and float(quote.get("net_price") or 0) > 0:
+            _cache_put(part_no, quote)
+        else:
+            print(f"   ⚠️ [SMC] {matched_part}: description found but N/Price empty — not caching")
 
-    print(f"   ✅ [SMC] {matched_part}: RM {price_display} | LT {lead_time}")
-    return quote
+        print(f"   ✅ [SMC] {matched_part}: RM {price_display} | LT {lead_time}")
+        touch_smc_activity()
+        return quote

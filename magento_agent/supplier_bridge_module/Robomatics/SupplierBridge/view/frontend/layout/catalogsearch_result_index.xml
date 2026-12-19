@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <head>
+        <css src="Robomatics_SupplierBridge::css/supplier-bridge.css"/>
+    </head>
+    <body>
+        <referenceContainer name="content">
+            <block class="Robomatics\SupplierBridge\Block\SearchFallback"
+                   name="supplier.bridge.search"
+                   template="Robomatics_SupplierBridge::search_fallback.phtml"
+                   after="search.result"
+                   cacheable="false"/>
+        </referenceContainer>
+    </body>
+</page>

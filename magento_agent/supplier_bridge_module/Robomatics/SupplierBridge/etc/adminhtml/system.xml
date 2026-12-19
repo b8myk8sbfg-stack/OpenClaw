@@ -1,0 +1,79 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <tab id="robomatics" translate="label" sortOrder="400">
+            <label>Robomatics</label>
+        </tab>
+        <section id="robomatics_supplier_bridge" translate="label" sortOrder="60"
+                 showInDefault="1" showInWebsite="1" showInStore="1">
+            <label>Supplier Bridge (OpenClaw)</label>
+            <tab>robomatics</tab>
+            <resource>Magento_Catalog::config_catalog</resource>
+            <group id="general" translate="label" sortOrder="10"
+                   showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>General</label>
+                <field id="enabled" translate="label" type="select" sortOrder="10"
+                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Enable</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="api_url" translate="label comment" type="text" sortOrder="20"
+                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>OpenClaw API Base URL</label>
+                    <comment>Local only, e.g. http://127.0.0.1:9787</comment>
+                </field>
+                <field id="api_secret" translate="label comment" type="obscure" sortOrder="30"
+                       showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Shared Secret</label>
+                    <comment>Must match env OPENCLAW_SUPPLIER_LOOKUP_SECRET on OpenClaw host (set via Admin or config:set; do not commit)</comment>
+                </field>
+                <field id="phone" translate="label comment" type="text" sortOrder="40"
+                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>WhatsApp Phone</label>
+                    <comment>E.164 preferred, e.g. +60167108883</comment>
+                </field>
+                <field id="brands" translate="label comment" type="text" sortOrder="50"
+                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Brand Chips</label>
+                    <comment>Comma-separated. P1: SMC,PARKER,LEGRIS,BURKERT,MARKEM</comment>
+                </field>
+                                <field id="markup_divisor" translate="label comment" type="text" sortOrder="55"
+                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Markup Divisor</label>
+                    <comment>Guest / General sell = supplier cost / divisor. Default 0.6 matches MAGENTO_MARKUP_DIVISOR / OBM catalog.</comment>
+                </field>
+                <field id="staff_cost_allowlist" translate="label comment" type="text" sortOrder="57"
+                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Staff Cost Allowlist</label>
+                    <comment>Comma-separated storefront identities that see supplier cost (not markup). Matches Magento login email, email local-part, or firstname (case-insensitive). Example: admin,stephen,annie. Optional env override: ROBOMATICS_SUPPLIER_BRIDGE_STAFF_ALLOWLIST.</comment>
+                </field>
+                <field id="timeout_seconds" translate="label" type="text" sortOrder="60"
+                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>API Timeout (seconds)</label>
+                    <comment>Used for fast sync brands (Parker / Burkert / Markem). SMC uses async jobs + poll instead.</comment>
+                </field>
+                <field id="async_brands" translate="label comment" type="text" sortOrder="65"
+                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Async Brands</label>
+                    <comment>Comma-separated brands that start an OpenClaw background job and poll (default SMC). Storefront shows a waiting state — never flash TBC while the portal scrape is still running.</comment>
+                </field>
+                <field id="show_on_empty_search" translate="label" type="select" sortOrder="70"
+                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Show on Empty Search</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="show_on_zero_price_pdp" translate="label" type="select" sortOrder="80"
+                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Show on Zero-Price PDP</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="whatsapp_template" translate="label comment" type="text" sortOrder="90"
+                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>WhatsApp Prefill</label>
+                    <comment>%1 brand, %2 part, %3 price, %4 lead time</comment>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>
