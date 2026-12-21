@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.openclaw.supplier-lookup</string>
+    <key>WorkingDirectory</key>
+    <string>__BASE_DIR__</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>__BASE_DIR__/.venv/bin/python</string>
+        <string>__BASE_DIR__/scripts/supplier_lookup_server.py</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>__BASE_DIR__/logs/supplier_lookup_server.log</string>
+    <key>StandardErrorPath</key>
+    <string>__BASE_DIR__/logs/supplier_lookup_server.err.log</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>OPENCLAW_BASE_DIR</key>
+        <string>__BASE_DIR__</string>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+        <key>TZ</key>
+        <string>Asia/Singapore</string>
+    </dict>
+</dict>
+</plist>
