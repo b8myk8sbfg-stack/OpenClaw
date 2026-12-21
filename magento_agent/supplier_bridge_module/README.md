@@ -43,9 +43,11 @@ Add `annie` (already default) or future staff in Admin → Robomatics → Suppli
 
 ## SMC wait / poll (production)
 
-Magento **production** serves `pub/static/.../supplier-bridge.js` (and the cache-bust copy `supplier-lookup.js`). After changing frontend JS, run `scripts/deploy_supplier_bridge_magento.sh` so static files are republished. Stale static JS treats `in_progress` as a finished quote and paints **TBC** next to the wait copy.
+Magento **production** serves `pub/static` assets. After changing frontend JS/CSS, run `scripts/deploy_supplier_bridge_magento.sh` so static files are republished. Stale static JS treats `in_progress` as a finished quote and paints **TBC** next to the wait copy.
 
 - Lookup URL is path-only / same-origin (`www` and apex both work through Cloudflare). Never poll `127.0.0.1`.
 - While `in_progress`, hide the quote card (no TBC). Poll up to **300s**. Retry transient poll failures.
 - Job / service failure shows a clear error, not a silent TBC card.
 - Guest SMC `AS4000-04-H` → **96.15**; staff allowlist → **57.69**.
+- Current cache-bust widget: `supplier-check.js` + `supplier-lookup.css`. Search CTA renders **above** results when there is no exact catalog match.
+- Do not set a jQuery-readable `data-*` flag before the widget binds; jQuery `.data()` will treat it as already initialized and chips stay inert.

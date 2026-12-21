@@ -17,14 +17,22 @@
     margin: 1rem 0;
 }
 
-.robomatics-supplier-bridge__chip {
+.robomatics-supplier-bridge__chip,
+.robomatics-supplier-bridge__chip:hover,
+.robomatics-supplier-bridge__chip:focus,
+.robomatics-supplier-bridge__chip:active {
     border: 1px solid #222;
     background: #fff;
+    color: #222;
     padding: 0.4rem 0.85rem;
     cursor: pointer;
+    opacity: 1;
 }
 
-.robomatics-supplier-bridge__chip.is-active {
+.robomatics-supplier-bridge__chip.is-active,
+.robomatics-supplier-bridge__chip.is-active:hover,
+.robomatics-supplier-bridge__chip.is-active:focus,
+.robomatics-supplier-bridge__chip.is-active:active {
     background: #222;
     color: #fff;
 }

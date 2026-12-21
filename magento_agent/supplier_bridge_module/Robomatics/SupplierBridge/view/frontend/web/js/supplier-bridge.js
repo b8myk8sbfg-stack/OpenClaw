@@ -14,10 +14,12 @@ define([
         var $status = $root.find('[data-role="status"]');
         var $card = $root.find('[data-role="card"]');
         var $checkBtn = $root.find('[data-action="check"]');
-        if ($root.data('bridgeReady')) {
+        // Use a non-jQuery-data attribute. jQuery .data('bridgeReady') reads
+        // data-bridge-ready and would skip init if the fallback set that first.
+        if (element.getAttribute('data-robomatics-bound') === '1') {
             return;
         }
-        $root.data('bridgeReady', 1);
+        element.setAttribute('data-robomatics-bound', '1');
         var selectedBrand = (config.initialBrand || '').toUpperCase();
         var asyncBrands = (config.asyncBrands || ['SMC']).map(function (b) {
             return String(b || '').toUpperCase();

@@ -8,7 +8,7 @@ $brands = $block->getBrands();
 $defaultBrand = $block->getDefaultBrand();
 ?>
 <div class="robomatics-supplier-bridge robomatics-supplier-bridge--pdp"
-     data-mage-init='{"Robomatics_SupplierBridge/js/supplier-lookup": {
+     data-mage-init='{"Robomatics_SupplierBridge/js/supplier-check": {
          "lookupUrl": "<?= $block->escapeUrl($block->getLookupUrl()) ?>",
          "formKey": "<?= $block->escapeHtmlAttr($block->getFormKey()) ?>",
          "initialQuery": "<?= $block->escapeHtmlAttr($query) ?>",
@@ -48,7 +48,7 @@ $defaultBrand = $block->getDefaultBrand();
 </div>
 <script>
 (function () {
-    var moduleId = 'Robomatics_SupplierBridge/js/supplier-lookup';
+    var moduleId = 'Robomatics_SupplierBridge/js/supplier-check';
     function boot() {
         if (typeof require !== 'function') {
             setTimeout(boot, 40);
@@ -58,7 +58,7 @@ $defaultBrand = $block->getDefaultBrand();
             var nodes = document.querySelectorAll('.robomatics-supplier-bridge');
             for (var i = 0; i < nodes.length; i++) {
                 var el = nodes[i];
-                if (el.getAttribute('data-bridge-ready') === '1') {
+                if (el.getAttribute('data-robomatics-bound') === '1') {
                     continue;
                 }
                 var raw = el.getAttribute('data-mage-init') || '';
@@ -68,8 +68,7 @@ $defaultBrand = $block->getDefaultBrand();
                 } catch (e) {
                     continue;
                 }
-                var cfg = parsed[moduleId] || parsed['Robomatics_SupplierBridge/js/supplier-bridge'] || {};
-                el.setAttribute('data-bridge-ready', '1');
+                var cfg = parsed[moduleId] || parsed['Robomatics_SupplierBridge/js/supplier-lookup'] || parsed['Robomatics_SupplierBridge/js/supplier-bridge'] || {};
                 widget(cfg, el);
             }
         });
