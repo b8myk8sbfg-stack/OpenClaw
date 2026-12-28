@@ -33,7 +33,7 @@ Config: `robomatics_supplier_bridge/general/staff_cost_allowlist` (empty by defa
 
 Optional env override (no code change): `ROBOMATICS_SUPPLIER_BRIDGE_STAFF_ALLOWLIST`.
 
-Each comma-separated entry is an exact storefront account written as `<customer_id>:<email>`, for example `4:stephen@robomatics.sg`. Both the customer ID and the login email must match, so a new registrant cannot qualify by choosing a staff name.
+Each comma-separated entry is an exact storefront account written as `<customer_id>:<email>`, for example `12:name@example.com`. Both the customer ID and the login email must match, so a new registrant cannot qualify by choosing a staff name.
 
 Add future staff in Admin → Robomatics → Supplier Bridge without deploying code.
 
