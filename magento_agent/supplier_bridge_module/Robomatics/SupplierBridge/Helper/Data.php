@@ -186,32 +186,21 @@ class Data extends AbstractHelper
                 $out[] = $token;
             }
         }
-        return $out ?: ['admin', 'stephen', 'annie'];
+        return $out;
     }
 
     /**
-     * Magento storefront login is email. Match allowlist against email, local-part, or firstname.
+     * Match only exact storefront accounts listed as "<customer_id>:<email>".
+     * Both the customer ID and the login email must match.
      */
     public function customerMatchesStaffAllowlist(CustomerInterface $customer, ?int $storeId = null): bool
     {
-        $allow = $this->getStaffCostAllowlist($storeId);
-        if ($allow === []) {
+        $id = (int)$customer->getId();
+        $email = strtolower(trim((string)$customer->getEmail()));
+        if ($id <= 0 || $email === '') {
             return false;
         }
-        $email = strtolower(trim((string)$customer->getEmail()));
-        $local = $email;
-        $at = strpos($email, '@');
-        if ($at !== false) {
-            $local = substr($email, 0, $at);
-        }
-        $firstname = strtolower(trim((string)$customer->getFirstname()));
-        $candidates = array_filter([$email, $local, $firstname], static fn(string $v): bool => $v !== '');
-        foreach ($candidates as $candidate) {
-            if (in_array($candidate, $allow, true)) {
-                return true;
-            }
-        }
-        return false;
+        return in_array($id . ':' . $email, $this->getStaffCostAllowlist($storeId), true);
     }
 
     /**
