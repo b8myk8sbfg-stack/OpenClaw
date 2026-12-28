@@ -127,6 +127,7 @@ class Index implements HttpPostActionInterface, CsrfAwareActionInterface
             // No WhatsApp / price card until the portal returns a terminal status.
             $payload['whatsapp_url'] = '';
             $payload['price_rm'] = null;
+            $payload['cost_rm'] = null;
             $payload['lead_time'] = null;
             return $payload;
         }
@@ -159,6 +160,16 @@ class Index implements HttpPostActionInterface, CsrfAwareActionInterface
                 if (!isset($payload['notes']) || trim((string)$payload['notes']) === '') {
                     $payload['notes'] = 'Indicative storefront price (catalog markup).';
                 }
+            }
+        }
+
+        // Keep supplier cost out of responses for viewers who are not priced at cost.
+        $seesCost = $priced['price_rm'] !== null
+            && ($priced['pricing_mode'] === 'staff_cost' || (float)$priced['markup_divisor'] === 1.0);
+        if (!$seesCost) {
+            unset($payload['cost_rm'], $payload['markup_divisor']);
+            if ($priced['price_rm'] === null) {
+                $payload['price_rm'] = null;
             }
         }
 

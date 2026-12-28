@@ -46,7 +46,7 @@
                 <field id="staff_cost_allowlist" translate="label comment" type="text" sortOrder="57"
                        showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
                     <label>Staff Cost Allowlist</label>
-                    <comment>Comma-separated storefront identities that see supplier cost (not markup). Matches Magento login email, email local-part, or firstname (case-insensitive). Example: admin,stephen,annie. Optional env override: ROBOMATICS_SUPPLIER_BRIDGE_STAFF_ALLOWLIST.</comment>
+                    <comment>Comma-separated storefront accounts that see supplier cost, each written as customer_id:email (for example 4:name@example.com). Both values must match. Optional env override: ROBOMATICS_SUPPLIER_BRIDGE_STAFF_ALLOWLIST.</comment>
                 </field>
                 <field id="timeout_seconds" translate="label" type="text" sortOrder="60"
                        showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">

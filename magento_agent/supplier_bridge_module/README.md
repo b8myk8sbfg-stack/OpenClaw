@@ -29,17 +29,15 @@ OpenClaw returns raw `cost_rm`. Magento chooses `price_rm` for the storefront se
 
 ### Staff allowlist
 
-Config: `robomatics_supplier_bridge/general/staff_cost_allowlist` (default `admin,stephen,annie`).
+Config: `robomatics_supplier_bridge/general/staff_cost_allowlist` (empty by default).
 
 Optional env override (no code change): `ROBOMATICS_SUPPLIER_BRIDGE_STAFF_ALLOWLIST`.
 
-Magento storefront login is **email**. Tokens match (case-insensitive):
+Each comma-separated entry is an exact storefront account written as `<customer_id>:<email>`, for example `12:name@example.com`. Both the customer ID and the login email must match, so a new registrant cannot qualify by choosing a staff name.
 
-- full email (`stephen@robomatics.sg`)
-- email local-part (`stephen`, `annie`)
-- firstname (`Stephen` → `stephen`, `Annie` → `annie`)
+Add future staff in Admin → Robomatics → Supplier Bridge without deploying code.
 
-Add `annie` (already default) or future staff in Admin → Robomatics → Supplier Bridge without deploying code.
+`cost_rm` and `markup_divisor` are only returned to viewers whose price equals cost. Everyone else receives the marked-up `price_rm` alone.
 
 ## SMC wait / poll (production)
 
